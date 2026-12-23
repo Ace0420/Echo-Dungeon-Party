@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Echo Dungeon Party</title>
+<meta name="claude:search" content="A blind-first audio dungeon crawler game where one player leads a party of two to four heroes. Heroes split up, walk up to five rooms in any direction, explore a twelve by twelve floor, and fight side by side in turns. Played by voice, or by typing orders and tapping buttons. Dark full-screen page with a small map and a running story log. A role-playing game, RPG.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#17131c;color:#f3ecdf;font:18px/1.45 Verdana,"DejaVu Sans",sans-serif;height:100vh;height:100dvh;overflow:hidden}
+/* One button fills the screen, as in every Echo game. */
+#micButton{position:fixed;inset:0;width:100%;height:100%;border:0;background:#17131c;cursor:pointer}
+#micButton:active{background:#2a2234}
+#micButton.listening{background:#0d4a34}
+#micButton.start-button{background:#3a1f4d}
+#micButton:focus-visible{outline:4px solid #ffd166;outline-offset:-6px}
+/* The picture for sighted friends. Taps pass through it. */
+#view{position:relative;pointer-events:none;height:100%;display:grid;gap:14px;padding:16px;grid-template-rows:auto auto minmax(0,1fr) auto;max-width:1100px;margin:auto}
+h1{font-size:clamp(28px,7vw,44px);line-height:1.05;margin:0}
+.intro{margin:0;max-width:34em}
+.started h1,.started .intro{display:none}
+#board{display:none;gap:16px;align-items:center;grid-template-columns:minmax(0,min(46vw,34vh)) minmax(0,1fr)}
+.started #board{display:grid}
+#map{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;aspect-ratio:1}
+#map div{background:#292231;border-radius:2px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:1px}
+#map .seen{background:#5b4c6b}#map .boss{background:#7a1f35}#map .fight{background:#d1495b}
+#map i{width:40%;height:40%;background:#ffd166;transform:rotate(45deg)}
+#map b,#heroes b{border-radius:50%;width:46%;aspect-ratio:1;background:#fff}
+#heroes b{display:inline-block;width:14px;margin-right:9px}
+b.h0{background:#ff9f5a!important}b.h1{background:#c79bff!important}b.h2{background:#5fe0b0!important}b.h3{background:#7cc4ff!important}
+#map b.down{opacity:.35}#map b.now{box-shadow:0 0 0 2px #fff}
+#heroes p{margin:4px 0}#heroes .now{font-weight:bold}
+#log{overflow-y:auto;pointer-events:auto;touch-action:pan-y}
+#log p{margin:0 0 7px;color:#a99db5;max-width:40em}#log .new{color:#f3ecdf}#log .you{color:#ffd166}
+body:not(.typing) #log{pointer-events:none}
+#type{display:none;pointer-events:auto}
+.typing #type{display:block}
+#quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+button,input{font:inherit}
+#type button{min-height:46px;padding:0 14px;border:0;border-radius:8px;background:#4a3a5c;color:#fff;cursor:pointer}
+#typeForm{display:flex;gap:8px}
+#typeBox{flex:1;min-height:50px;padding:0 14px;border:2px solid #8a77a0;border-radius:8px;background:#0e0b12;color:#fff}
+#typeForm button{background:#ffd166;color:#17131c;font-weight:bold}
+#type :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:480px){#quick button{font-size:15px;padding:0 11px}body{font-size:16px}}
+</style>
+</head>
+<body>
+<!-- ============================================================
+     ECHO DUNGEON: THE PARTY
+     BLIND FIRST. ALWAYS.
+
+     THE NUMBERS ARE THE LOAD ORDER. All files share one scope.
+     01 to 06 are exact copies from Echo Dungeon V16.
+     07 to 11 add the party on top.
+     echo-hub-link.js is the shared link back to the Echo Hub.
+     ============================================================ -->
+<div id="textDisplay" class="sr" role="status" aria-live="polite"></div>
+<button id="micButton" class="start-button" onclick="handleClick()" aria-label="Tap anywhere to talk. With TalkBack on, double tap anywhere."></button>
+<div id="view">
+  <div>
+    <h1 aria-hidden="true">Echo Dungeon Party</h1>
+    <p class="intro" aria-hidden="true">Lead your heroes through the dark by voice. Split up, walk up to five rooms in any direction, and come running when someone is in trouble.</p>
+  </div>
+  <div id="board" aria-hidden="true"><div id="map"></div><div id="heroes"></div></div>
+  <div id="log" aria-hidden="true"></div>
+  <div id="type">
+    <div id="quick">
+      <button type="button">Quick start</button>
+      <button type="button">Everyone attack</button>
+      <button type="button">Group up</button>
+      <button type="button">Open chest</button>
+      <button type="button">Party</button>
+      <button type="button">Help</button>
+    </div>
+    <form id="typeForm">
+      <label class="sr" for="typeBox">Type an order</label>
+      <input id="typeBox" autocomplete="off" autocapitalize="off" placeholder="Violet north 3">
+      <button>Go</button>
+    </form>
+  </div>
+</div>
+<script src="01-core.js?v=20261223a"></script>
+<script src="02-speech.js?v=20261223a"></script>
+<script src="03-dungeon.js?v=20261223a"></script>
+<script src="04-combat.js?v=20261223a"></script>
+<script src="05-merchant.js?v=20261223a"></script>
+<script src="06-saveload.js?v=20261223a"></script>
+<script src="07-party.js?v=20261223a"></script>
+<script src="08-party-walk.js?v=20261223a"></script>
+<script src="09-party-fight.js?v=20261223a"></script>
+<script src="10-party-orders.js?v=20261223a"></script>
+<script src="echo-hub-link.js"></script>
+<script src="11-main.js?v=20261223a"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+# Echo Dungeon Party
+
+Lead a whole party of heroes through the dark, by voice. A free, blind-first Echo game, built on the Echo Dungeon V16 core. It is a separate game: Echo Dungeon V16 and its saved heroes are never touched.
+
+## How to play
+
+Tap anywhere, then talk. Say **who**, then **what**.
+
+| Say | What happens |
+| --- | --- |
+| "Violet north 3" | One hero walks, up to 5 rooms on one order |
+| "Bruno north 2, Jasper south east 5" | Several heroes split up at once |
+| "Everyone east 4" | The party walks together |
+| "Group up" | Everyone comes to the hero who is acting |
+| "Bruno go to Violet" | One hero goes to help another |
+| "Everyone attack" | Every hero in a fight attacks |
+| "Bruno defend, Violet fireball" | Different orders in one breath |
+| "Bruno give Violet a mana potion" | Heroes in the same room share |
+| "Party" / "Where is Jasper?" / "What have we found?" | Reports |
+| "Hub" | Back to the Echo Hub |
+
+Say "help" for the rest. The party is saved after every order.
+
+## Rules of the party
+
+- Two to four heroes, one purse, one dungeon floor of 12 by 12 rooms.
+- Eight directions, 5 rooms at most per order. A walk stops when a fight starts.
+- A fight belongs to a room. Each hero there acts once, then the enemies act.
+- Heroes elsewhere can come to help. Walking or meditating while others fight gives the enemies a turn.
+- Whoever fights shares the experience, so going alone is riskier but teaches more.
+- A fallen hero can be helped up from the same room. If everyone falls, the party wakes at the entrance and loses half its gold.
+- Nobody can flee from the boss, and everyone must reach the stairs to go down.
+
+## Files
+
+The numbers are the load order, and all files share one scope.
+
+- `01` to `06` are exact copies from Echo Dungeon V16. Please don't edit them here, so V16 fixes can be copied straight in.
+- `07-party.js`: who is in the party, who is acting, speaking, saving
+- `08-party-walk.js`: walking, finding the way, stairs. `MAX_STEPS` in `07` sets the 5 rooms.
+- `09-party-fight.js`: fights
+- `10-party-orders.js`: understanding what was said
+- `11-main.js`: start-up, tapping, microphone, map
+- `echo-hub-link.js`: the shared link to the Echo Hub
+
+To test without a microphone, add `#type` to the address.
