@@ -19,7 +19,11 @@ Tap anywhere, then talk. Say **who**, then **what**.
 | "Party" / "Where is Jasper?" / "What have we found?" | Reports |
 | "Hub" | Back to the Echo Hub |
 
-Say "help" for the rest. The party is saved after every order.
+Say "help" for the rest.
+
+## Saving
+
+The game asks for your name, and saves your party under it after every order. Several people can share one phone. Say "load Lisa", "list saves", "delete save Lisa" (it asks first), "save Bob" to rename your party, or "new player". The words are the same in every Echo game.
 
 ## Rules of the party
 

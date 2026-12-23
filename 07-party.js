@@ -17,9 +17,10 @@
 
 const MAX_STEPS = 5;      // how far a hero can walk on one order
 const MAX_HEROES = 4;
-const SAVE_KEY = 'echoParty_save';   // V16's saved heroes are never touched
+const SAVE_KEY = 'echoParty_save_';  // then the player's name. V16's saved heroes are never touched
 
 const party = {
+    player: '',       // who is playing. The party is saved under this name
     heroes: [],
     active: 0,        // which hero is acting
     gold: 0,          // one purse for everybody
@@ -27,7 +28,7 @@ const party = {
     bossWarned: false,
     making: null,     // a hero still being created
     toMake: 0,
-    stage: 'start'    // start, resume, offer, count, making, playing, confirmNew
+    stage: 'start'    // start, resume, name, offer, count, making, playing
 };
 
 const BLANK_HERO = JSON.stringify(game.player);
@@ -232,15 +233,18 @@ function introduceParty() {
 
 // ------------------------------------------------------------
 // SAVING
-// The party is saved after every order, so a closed browser or a
-// phone call never loses anything.
+// Each player has a party of their own, saved under their name, so
+// a family can share one phone. It is saved after every order, so a
+// closed browser or a phone call never loses anything.
+// The spoken words are the same as in V16: load, list saves,
+// delete save.
 // ------------------------------------------------------------
 
 function saveParty() {
     if (party.stage !== 'playing') return;
     try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({
-            version: 1,
+        localStorage.setItem(SAVE_KEY + plainName(party.player), JSON.stringify({
+            version: 2, player: party.player, timestamp: Date.now(),
             heroes: party.heroes, active: party.active, gold: party.gold,
             fights: party.fights, bossWarned: party.bossWarned,
             grid: game.dungeon.grid, floor: game.dungeon.currentLevel
@@ -248,15 +252,57 @@ function saveParty() {
     } catch (e) { /* private browsing: play on without saving */ }
 }
 
-function readSave() {
+function readSave(key) {
     try {
-        const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+        const s = JSON.parse(localStorage.getItem(key) || 'null');
         return s && s.heroes && s.heroes.length && s.grid ? s : null;
     } catch (e) { return null; }
 }
 
+// Every saved party on this phone, newest first
+function savedParties() {
+    keepOldSave();
+    const list = [];
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            const s = key.startsWith(SAVE_KEY) && readSave(key);
+            if (s) list.push({ key, name: s.player, plain: plainName(s.player), time: s.timestamp || 0,
+                line: `${s.player}: ${andList(s.heroes.map(h => h.name))}, floor ${s.floor}.` });
+        }
+    } catch (e) {}
+    return list.sort((a, b) => b.time - a.time);
+}
+
+// The first version kept one party with no player's name. Keep it,
+// as Player One, the name every Echo game gives an unnamed save.
+function keepOldSave() {
+    const s = readSave('echoParty_save');
+    if (!s) return;
+    try {
+        s.player = 'Player One';
+        const key = SAVE_KEY + plainName(s.player);
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(key, JSON.stringify(s));
+        localStorage.removeItem('echoParty_save');
+    } catch (e) {}
+}
+
+// The saved party whose player was named, or null. The exact name
+// wins. Otherwise a near miss counts, if only one name is that near.
+function findSave(text, strict) {
+    const said = plainName(text).replace(/\bplayer 1\b/, 'player one');
+    const list = savedParties();
+    const exact = list.find(p => ` ${said} `.includes(` ${p.plain} `));
+    if (exact || strict || said.length < 3) return exact || null;
+    const near = list.map(p => ({ p, off: distance(p.plain, said) }))
+        .filter(x => x.off <= (x.p.plain.length >= 6 ? 2 : 1)).sort((a, b) => a.off - b.off);
+    return near.length === 1 || (near[1] && near[0].off < near[1].off) ? near[0].p : null;
+}
+
 function resumeParty(s) {
     resetParty();
+    party.player = s.player;
     party.gold = s.gold;
     party.heroes = s.heroes.map(h => newHero(h));
     party.gold = s.gold;            // newHero must not disturb the purse
@@ -271,7 +317,7 @@ function resumeParty(s) {
 
 // V16 saves on its own at level up. Ours happens after every order.
 saveGame = function (name, quiet) {
-    if (!quiet) speak('The party is saved after every order. You can close the game any time.');
+    if (!quiet) speak(`Game saved! Say load ${party.player} to continue later. Your party is also saved after every order.`);
 };
 savedHeroes = function () { return []; };
 

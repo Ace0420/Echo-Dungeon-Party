@@ -140,7 +140,7 @@ processCommand = function (command) {
     const text = String(command || '').trim();
     if (!text) return;
     let lines;
-    if (party.stage === 'playing' && /\b(say again|repeat|again please|what did you say)\b/i.test(text)) {
+    if (lastSaid.length && /\b(say again|repeat|again please|what did you say)\b/i.test(text)) {
         lines = lastSaid;
     } else {
         lines = capture(() => {
@@ -158,24 +158,108 @@ processCommand = function (command) {
 
 const OFFER = 'Say quick start to play with Bruno the dwarf warrior, Violet the elf sorceress, and Jasper the halfling rogue. Or say make my own.';
 
+const NEW_PLAYER = /\bnew (player|party|hero|game)\b|\bstart over\b/;
+
+// Asks who is playing, before a new party is made.
+function askPlayer() {
+    party.stage = 'name';
+    speak('What is your name? Your party is saved under it.');
+}
+
+function loadParty(save) {
+    const s = readSave(save.key);
+    if (!s) { speak('That save could not be opened.'); return; }
+    resumeParty(s);
+    speak(`Welcome back, ${party.player}!`);
+    tellParty();
+}
+
+// Load, list saves and delete save work at any time.
+// Returns true when the words were one of these.
+let deleting = null;
+function saveOrder(cmd) {
+    if (deleting) {
+        const save = deleting;
+        deleting = null;
+        if (/\b(yes|yeah|yep|sure)\b/.test(cmd)) {
+            try { localStorage.removeItem(save.key); } catch (e) {}
+            speak(`${save.name} is erased.`);
+            if (party.stage === 'resume' && !savedParties().length) askPlayer();
+        } else speak(`${save.name} is kept.`);
+        return true;
+    }
+    if (/\b(list|what|which|hear)\b.*\b(saves?|saved|parties)\b/.test(cmd)) { tellSaves(); return true; }
+    const wants = /\b(delete|erase|load)\b/.exec(cmd);
+    if (!wants) return false;
+    const who = plainName(cmd.slice(wants.index + wants[0].length).replace(/'s?\b/g, '').replace(/\b(saves?|saved|party|game|the|for)\b/g, ' '));
+    if (!who) {
+        if (wants[1] === 'load') tellSaves(); else speak('Say delete save, then the player\'s name.');
+        return true;
+    }
+    const save = findSave(who);
+    if (!save) { speak(`There is no saved party for ${who}. Say list saves to hear them.`); return true; }
+    const current = party.stage === 'playing' && save.plain === plainName(party.player);
+    if (wants[1] === 'load') {
+        if (current) speak(`You are already playing ${save.name}'s party.`); else loadParty(save);
+    } else if (current) {
+        speak('That is the party you are playing now. Load another one, or say new player, before you delete it.');
+    } else {
+        deleting = save;
+        speak(`This erases ${save.line.replace(':', ',').replace(/\.$/, '')}. It cannot be undone. Say yes to erase, or no to keep ${save.name}.`);
+    }
+    return true;
+}
+
+// "Save Bob" puts this party under the name Bob. Plain "save" changes
+// nothing, and neither does "save Violet", which means the hero.
+function renameParty(cmd) {
+    const name = plainName(cmd.split(/\bsave\b/)[1].replace(/\b(game|party|as|the|my|our|it|now|this|progress)\b/g, ' '));
+    if (!name || name === plainName(party.player) || name.split(' ').some(w => heroNamed(w) || GAME_WORDS.has(w))) return;
+    if (findSave(name)) { speak(`You already have a saved game named ${findSave(name).name}, so your party keeps its name.`); return; }
+    const old = SAVE_KEY + plainName(party.player);
+    party.player = titleCase(name);
+    saveParty();
+    try { if (localStorage.getItem(SAVE_KEY + name)) localStorage.removeItem(old); } catch (e) {}
+}
+const titleCase = name => name.replace(/\b[a-z]/g, c => c.toUpperCase());
+
+function tellSaves() {
+    const saves = savedParties();
+    if (!saves.length) { speak('There are no saved parties yet.'); return; }
+    speakSequence([`${saves.length} saved ${saves.length > 1 ? 'parties' : 'party'}.`,
+        ...saves.map(p => p.line), 'Say load, then a player\'s name.']);
+}
+
 function setupOrder(cmd) {
+    if (saveOrder(cmd)) return;
     if (party.stage === 'resume') {
-        if (/\bnew\b/.test(cmd)) { party.stage = 'offer'; speak(OFFER); return; }
-        if (/\b(continue|yes|yeah|yep|load|play|resume|carry on|ok|okay)\b/.test(cmd)) {
-            resumeParty(readSave());
-            speak('Welcome back.');
-            tellParty();
-            return;
-        }
-        speak('Say continue, or say new party.');
+        const saves = savedParties();
+        if (NEW_PLAYER.test(cmd) || cmd === 'new') { askPlayer(); return; }
+        const named = findSave(cmd);
+        if (named) { loadParty(named); return; }
+        if (saves.length === 1 && /\b(continue|yes|yeah|yep|play|resume|carry on|ok|okay)\b/.test(cmd)) { loadParty(saves[0]); return; }
+        speak(`I heard ${cmd}. ` + (saves.length === 1 ? `Say load ${saves[0].name}, or say new player to start fresh.`
+            : saves.length ? 'Say load and your name, list saves to hear them, or new player.' : 'Say new player.'));
         return;
     }
-    if (party.stage === 'confirmNew') {
-        if (/\b(yes|yeah|yep|sure)\b/.test(cmd)) { party.stage = 'offer'; speak(OFFER); }
-        else { party.stage = 'playing'; speak('Good. The adventure goes on.'); }
+    if (party.stage === 'name') {
+        const name = plainName(cmd.replace(/^(my name is|the name is|name|call me|i am|i'm|this is|it's|it is)\s+/, '').replace(/'/g, ''));
+        if (!name || /^(new|list|load|save|delete|yes|no|help|continue|party|new party)$/.test(name)) {
+            speak('I need a name to save your party under. What is your name?');
+            return;
+        }
+        const taken = savedParties().find(p => p.plain === name) || findSave(name);
+        if (taken) {
+            speak(`You already have a saved game named ${taken.name}. Say load ${taken.name} to play it, or say a different name.`);
+            return;
+        }
+        party.player = titleCase(name);
+        party.stage = 'offer';
+        speakSequence([`Hello, ${party.player}.`, OFFER]);
         return;
     }
     if (party.stage === 'offer') {
+        if (NEW_PLAYER.test(cmd) || /\b(wrong|change|not my) name\b/.test(cmd)) { askPlayer(); return; }
         if (/\b(quick|start|ready)\b/.test(cmd)) quickStart();
         else if (/\b(make|own|create|new|custom)\b/.test(cmd)) {
             party.stage = 'count';
@@ -217,14 +301,15 @@ function setupOrder(cmd) {
 function playOrder(text) {
     const cmd = tidy(text).trim();
 
-    if (/\b(new party|new game|start over)\b/.test(cmd)) {
-        party.stage = 'confirmNew';
-        speak('That ends this party for good. Say yes to start a new one, or no to carry on.');
+    if (saveOrder(text.toLowerCase())) return;
+    if (NEW_PLAYER.test(cmd)) {
+        speak(`${party.player}'s party stays saved. Say load ${party.player} to come back to it.`);
+        askPlayer();
         return;
     }
     if (/^help$|\b(commands|help me)$/.test(cmd)) { tellHelp(); return; }
     if (/\bhint\b/.test(cmd)) { tellHint(); return; }
-    if (/\b(save|load)\b/.test(cmd)) { saveGame(); return; }
+    if (/\bsave\b/.test(cmd)) { renameParty(cmd); saveGame(); return; }
     if (/^(party|everyone|everybody|party status|status of (the )?party|(everyone|everybody|all) status|how is everyone)$/.test(cmd)) { tellParty(); return; }
     if (/\bwhere\b.*\b(everyone|everybody|party|we|all|they)\b/.test(cmd)) { tellWhere(party.heroes); return; }
     if (/\bwhere\b/.test(cmd)) {
@@ -501,6 +586,7 @@ function tellHelp() {
         `Say party to hear how everyone is, where is ${b.name}, or what have we found.`,
         `Say ${a.name} give ${b.name} a health potion, to share. Gold is always shared.`,
         'Say inventory, gear, spells, equip and an item, or read book. Say repeat to hear the last thing again.',
+        `Your party is saved after every order. To change players, say load and a name, list saves, or new player. Save Bob gives your party the name Bob.`,
         ...(window.EchoHubLink ? [window.EchoHubLink.helpLine()] : [])
     ]);
 }

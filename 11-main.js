@@ -76,28 +76,31 @@ function begin() {
     micButton.classList.remove('start-button');
     document.body.classList.add('started');
     game.started = true;
-    const s = readSave();
-    if (s) {
+    const saves = savedParties();
+    if (saves.length) {
         party.stage = 'resume';
-        sayAll(['Welcome back to Echo Dungeon Party.',
-            `${andList(s.heroes.map(h => h.name))} are waiting on floor ${s.floor}.`,
-            'Say continue, or say new party.']);
+        sayAll(['Welcome back to Echo Dungeon Party.', ...(saves.length === 1
+            ? [`One party is saved. ${saves[0].line}`, `Tap and say load ${saves[0].name} to carry on, or say new player to start fresh.`]
+            : [`${saves.length} parties are saved.`, ...saves.map(p => p.line), 'Tap and say load, then the name. Or say new player to start fresh.'])]);
     } else {
-        party.stage = 'offer';
+        party.stage = 'name';
         sayAll(['Welcome to Echo Dungeon Party.', 'You lead a group of heroes. They can split up, explore on their own, and come to each other\'s aid.',
-            talking ? 'Tap anywhere to talk.' : 'Type your orders in the box, or use the buttons.', OFFER]);
+            talking ? 'Tap anywhere to talk.' : 'Type your answers in the box.', 'First, what is your name? Your party is saved under it.']);
     }
 }
 
 // V16's microphone takes the phone's first guess. The phone offers five,
-// so pick the first one with a hero's name in it, if there is one.
+// so pick the first one with a hero's name in it, or a saved player's
+// name when loading.
 function listen() {
     startListening();
     if (!recognition) return;
     const coreResult = recognition.onresult;
     recognition.onresult = event => {
         const guesses = Array.from(event.results[0]);
-        const named = party.stage === 'playing' && guesses.find(g => tidy(g.transcript).trim().split(' ').some(w => heroNamed(w, true)));
+        const loading = /^(resume|name)$/.test(party.stage) || guesses.some(g => /\b(load|delete)\b/i.test(g.transcript));
+        const named = loading ? guesses.find(g => findSave(g.transcript, true))
+            : party.stage === 'playing' && guesses.find(g => tidy(g.transcript).trim().split(' ').some(w => heroNamed(w, true)));
         const best = named || guesses[0];
         if (best) showLines([best.transcript], 'you');
         coreResult(named ? { results: [[named].concat(guesses)] } : event);
@@ -126,7 +129,7 @@ function showLines(lines, who) {
 const map = document.getElementById('map');
 function drawMap() {
     if (!party.heroes.length || party.stage !== 'playing') return;
-    document.querySelector('#quick button').hidden = true;     // quick start is done with
+    document.getElementById('quickStart').hidden = true;     // quick start is done with
     const cells = [];
     for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) {
         const key = `${x},${y}`;
