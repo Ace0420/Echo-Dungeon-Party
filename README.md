@@ -37,6 +37,7 @@ The game asks for your name, and saves your party under it after every order. Se
 - Eight directions, 5 rooms at most per order. A walk stops when a fight starts.
 - A fight belongs to a room. Each hero there acts once, then the enemies act.
 - Heroes elsewhere can come to help. Walking or meditating while others fight gives the enemies a turn.
+- One Crystal of Experience doubles experience for the whole party.
 - Whoever fights shares the experience, so going alone is riskier but teaches more.
 - A fallen hero can be helped up from the same room. If everyone falls, the party wakes at the entrance and loses half its gold.
 - Nobody can flee from the boss, and everyone must reach the stairs to go down.

@@ -196,6 +196,9 @@ function named(fn) {
 equipRing = named(equipRing);
 removeRing = named(removeRing);
 
+const coreItemEffectText = itemEffectText;
+itemEffectText = name => name === CRYSTAL ? 'It doubles the experience of the whole party.' : coreItemEffectText(name);
+
 const coreDescribeEquipment = describeEquipment;
 describeEquipment = function () {
     const lines = capture(coreDescribeEquipment);
@@ -275,6 +278,11 @@ talkToMerchant = function () {
 const coreBuy = buyFromMerchant;
 buyFromMerchant = function (command) {
     const h = game.player, n = h.name;
+    const owner = party.heroes.find(x => has(x, CRYSTAL));
+    if (owner && command.includes(CRYSTAL.toLowerCase())) {
+        speak(`${owner.name} already has a ${CRYSTAL}, and one is enough for the whole party.`);
+        return;
+    }
     const bag = h.inventory.length;
     const slots = WORN_SLOTS.map(s => h[s]).join();
     const before = { maxMana: h.maxMana, mana: h.mana, maxHealth: h.maxHealth, health: h.health };
@@ -282,6 +290,7 @@ buyFromMerchant = function (command) {
         .replace(/^You bought and equipped /, `${n} bought and is now wearing the `)
         .replace(/^You bought (the )?/, `${n} bought the `)
         .replace(/^You drink/, `${n} drinks`)
+        .replace('You now gain double experience', 'The whole party now gains double experience')
         .replace(/You now (heal|gain)/, `${n} now $1s`)
         .replace(/You will/, `${n} will`)
         .replace(/You have (\d+) Rings of Regeneration equipped\. /, (all, count) => count > 1 ? `That makes ${count} of them. ` : ''));

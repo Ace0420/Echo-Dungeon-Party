@@ -313,6 +313,18 @@ function tickFights(before) {
 // WINNING AND LOSING
 // ------------------------------------------------------------
 
+// One Crystal of Experience doubles it for the whole party, whoever
+// carries it and wherever they are. V16's own version only looks at
+// the hero who is gaining, so with a party most heroes got nothing.
+const CRYSTAL = 'Crystal of Experience';
+const experienceFor = amount => party.heroes.some(h => has(h, CRYSTAL)) ? amount * 2 : amount;
+
+const coreGainExperience = gainExperience;
+gainExperience = function (amount, then) {
+    // V16 doubles it by itself for the hero who carries the crystal.
+    coreGainExperience(has(game.player, CRYSTAL) ? amount : experienceFor(amount), then);
+};
+
 function winFight(f, key) {
     const here = fighters(key);
     const room = game.dungeon.grid[key];
@@ -323,7 +335,8 @@ function winFight(f, key) {
     here[0].gold += gold;           // for everyone in the room
     // Experience is shared by whoever fought. Alone is riskier but teaches more.
     const share = Math.ceil(exp / here.length);
-    const lines = [`Victory! ${gold} gold, and ${here.length > 1 ? `${share} experience each` : `${share} experience for ${here[0].name}`}.`];
+    const lines = [`Victory! ${gold} gold, and ${experienceFor(share)} experience ${here.length > 1 ? 'each ' : ''}for ${names(here)}.`];
+    if (experienceFor(share) > share) lines.push('The Crystal of Experience doubled the experience.');
     here.forEach(h => asHero(h, () => {
         lines.push(...capture(() => gainExperience(share)).filter(l => !/^You gained \d+ exp/.test(l)));
         // Special potions last three battles.
