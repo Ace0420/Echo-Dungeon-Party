@@ -320,7 +320,7 @@ function winFight(f, key) {
     let gold = f.gold, exp = f.exp;
     if (here.some(h => has(h, "Merchant's Lucky Coin"))) gold = Math.floor(gold * 1.5);
     if (here.some(h => has(h, 'Charm of Fortune'))) { gold *= 2; exp *= 2; }
-    party.gold += gold;
+    here[0].gold += gold;           // for everyone in the room
     // Experience is shared by whoever fought. Alone is riskier but teaches more.
     const share = Math.ceil(exp / here.length);
     const lines = [`Victory! ${gold} gold, and ${here.length > 1 ? `${share} experience each` : `${share} experience for ${here[0].name}`}.`];

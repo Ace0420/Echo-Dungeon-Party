@@ -23,7 +23,9 @@ const party = {
     player: '',       // who is playing. The party is saved under this name
     heroes: [],
     active: 0,        // which hero is acting
-    gold: 0,          // one purse for everybody
+    // Each hero holds a purse. Heroes in one room spend from all of theirs.
+    get gold() { return party.heroes.reduce((sum, h) => sum + h.purse, 0); },
+    set gold(v) { splitGold(party.heroes, v); },
     fights: {},       // a fight belongs to a room: fights['7,6']
     bossWarned: false,
     making: null,     // a hero still being created
@@ -31,16 +33,24 @@ const party = {
     stage: 'start'    // start, resume, name, offer, count, making, playing
 };
 
+// Gold in equal shares. An odd coin goes to the first in line.
+function splitGold(heroes, total) {
+    const n = heroes.length;
+    heroes.forEach((h, i) => { h.purse = Math.floor(total / n) + (i < total % n ? 1 : 0); });
+}
+
 const BLANK_HERO = JSON.stringify(game.player);
 
 function newHero(saved) {
     const h = Object.assign(JSON.parse(BLANK_HERO), saved || {});
     delete h.gold;
-    // Every hero's gold is really the shared purse.
+    h.purse = h.purse || 0;
+    // To V16, a hero's gold is all the gold in the room with them.
+    const sharers = () => party.heroes.includes(h) ? heroesAt(roomKey(h)) : [h];
     Object.defineProperty(h, 'gold', {
         enumerable: true,
-        get: () => party.gold,
-        set: v => { party.gold = v; }
+        get: () => sharers().reduce((sum, x) => sum + x.purse, 0),
+        set: v => splitGold(sharers(), v)
     });
     return h;
 }
@@ -170,7 +180,7 @@ const READY_MADE = [
 ];
 
 function resetParty() {
-    Object.assign(party, { heroes: [], active: 0, gold: 0, fights: {}, bossWarned: false, making: null, toMake: 0 });
+    Object.assign(party, { heroes: [], active: 0, fights: {}, bossWarned: false, making: null, toMake: 0 });
     game.dungeon.currentLevel = 1;
     game.merchantOpen = false;
 }
@@ -186,9 +196,7 @@ function nextHeroToMake() {
 const coreInitializeCharacter = initializeCharacter;
 initializeCharacter = function () {
     const h = party.making;
-    const purse = party.gold;
     capture(coreInitializeCharacter);
-    party.gold += purse;            // starting gold goes in the shared purse
     party.heroes.push(h);
     party.making = null;
     if (party.heroes.length < party.toMake) {
@@ -303,9 +311,8 @@ function findSave(text, strict) {
 function resumeParty(s) {
     resetParty();
     party.player = s.player;
-    party.gold = s.gold;
     party.heroes = s.heroes.map(h => newHero(h));
-    party.gold = s.gold;            // newHero must not disturb the purse
+    if (s.heroes.some(h => h.purse === undefined)) party.gold = s.gold;   // saved when there was one purse
     party.active = s.active;
     party.fights = s.fights || {};
     party.bossWarned = !!s.bossWarned;

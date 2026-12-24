@@ -15,7 +15,12 @@ Tap anywhere, then talk. Say **who**, then **what**.
 | "Bruno go to Violet" | One hero goes to help another |
 | "Everyone attack" | Every hero in a fight attacks |
 | "Bruno defend, Violet fireball" | Different orders in one breath |
-| "Bruno give Violet a mana potion" | Heroes in the same room share |
+| "Violet health potion" | She drinks one that her group shares |
+| "How many potions do we have?" / "How much gold do we have?" | What each group shares |
+| "Bruno give Violet the ring" | Heroes in the same room hand things over |
+| "Who is wearing the ring?" / "Who has the mask?" / "Who is wearing what?" | Whose it is, and what to say to put it on |
+| "Violet read book" | Learns a skill. A book only teaches its own class |
+| "Jasper wear mask" / "Bruno remove ring" | Putting things on and taking rings off |
 | "Party" / "Where is Jasper?" / "What have we found?" | Reports |
 | "Hub" | Back to the Echo Hub |
 
@@ -27,7 +32,8 @@ The game asks for your name, and saves your party under it after every order. Se
 
 ## Rules of the party
 
-- Two to four heroes, one purse, one dungeon floor of 12 by 12 rooms.
+- Two to four heroes, one dungeon floor of 12 by 12 rooms.
+- Heroes in the same room share gold and potions. A hero who leaves takes an equal share: a third for one of three. Shares go back together when heroes meet.
 - Eight directions, 5 rooms at most per order. A walk stops when a fight starts.
 - A fight belongs to a room. Each hero there acts once, then the enemies act.
 - Heroes elsewhere can come to help. Walking or meditating while others fight gives the enemies a turn.
@@ -45,6 +51,8 @@ The numbers are the load order, and all files share one scope.
 - `09-party-fight.js`: fights
 - `10-party-orders.js`: understanding what was said
 - `11-main.js`: start-up, tapping, microphone, map
+- `12-party-gear.js`: who has what, who wears it, and the mana and health it gives
+- `13-party-shares.js`: sharing gold and potions, splitting them and putting them back together
 - `echo-hub-link.js`: the shared link to the Echo Hub
 
 To test without a microphone, add `#type` to the address.
