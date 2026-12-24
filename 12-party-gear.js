@@ -188,6 +188,7 @@ function named(fn) {
             .replace(/^You do not have any books/, `${n} does not have any books`)
             .replace(/^You already know /, `${n} already knows `)
             .replace(/^You need to be /, `${n} needs to be `)
+            .replace(/You now heal (\d+) per turn in combat!/, `${n} now heals $1 every round of a fight!`)
             .replace(/^You remove /, `${n} takes off the `)
             .replace(/^You have no rings equipped/, `${n} is not wearing a ring`)
             .replace(/You have (\d+) rings? equipped\./, (all, count) => `${n} is wearing ${count} ring${count === '1' ? '' : 's'}.`)));
@@ -197,7 +198,8 @@ equipRing = named(equipRing);
 removeRing = named(removeRing);
 
 const coreItemEffectText = itemEffectText;
-itemEffectText = name => name === CRYSTAL ? 'It doubles the experience of the whole party.' : coreItemEffectText(name);
+itemEffectText = name => name === CRYSTAL ? 'It doubles the experience of the whole party.'
+    : name === 'Ring of Regeneration' ? 'It heals whoever wears it by 50 every round of a fight.' : coreItemEffectText(name);
 
 const coreDescribeEquipment = describeEquipment;
 describeEquipment = function () {
@@ -291,6 +293,7 @@ buyFromMerchant = function (command) {
         .replace(/^You bought (the )?/, `${n} bought the `)
         .replace(/^You drink/, `${n} drinks`)
         .replace('You now gain double experience', 'The whole party now gains double experience')
+        .replace('You now heal 50 health per turn in combat', `It heals ${n} by 50 every round of a fight`)
         .replace(/You now (heal|gain)/, `${n} now $1s`)
         .replace(/You will/, `${n} will`)
         .replace(/You have (\d+) Rings of Regeneration equipped\. /, (all, count) => count > 1 ? `That makes ${count} of them. ` : ''));

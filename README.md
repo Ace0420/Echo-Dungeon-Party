@@ -39,6 +39,7 @@ The game asks for your name, and saves your party under it after every order. Se
 - A fight belongs to a room. Each hero there acts once, then the enemies act.
 - Heroes elsewhere can come to help. Walking or meditating while others fight gives the enemies a turn.
 - A shrine blesses every hero, wherever they are.
+- A Ring of Regeneration heals its wearer by 50 every round of a fight. More rings heal more.
 - One Crystal of Experience doubles experience for the whole party.
 - Whoever fights shares the experience, so going alone is riskier but teaches more.
 - A fallen hero can be helped up from the same room. If everyone falls, the party wakes at the entrance and loses half its gold.
