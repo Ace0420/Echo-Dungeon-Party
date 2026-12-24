@@ -119,7 +119,11 @@ function fightAction(h, words) {
 // Checks who fell, then passes the turn or lets the enemies act.
 function afterAction(f, key) {
     const lines = buryFoes(f);
-    if (!f.foes.length) return lines.concat(winFight(f, key));
+    if (!f.foes.length) {
+        // The enemies fell before their turn, but the round still counts for the rings.
+        lines.push(...endOfRound(key, []));
+        return lines.concat(winFight(f, key));
+    }
     const here = fighters(key);
     if (!here.length) { delete party.fights[key]; return lines; }   // everyone got away
     if (here.every(h => f.acted.includes(h.name))) lines.push(...enemyRound(f, key));
@@ -253,12 +257,7 @@ function enemyRound(f, key, only) {
         }
     });
 
-    hurt.filter(isUp).forEach(h => {
-        const regen = 50 * h.equippedRings.filter(r => r === 'Ring of Regeneration').length;
-        if (regen) h.health = Math.min(h.maxHealth, h.health + regen);
-        lines.push(`${h.name}: ${vitals(h)}.`);
-    });
-    justTold = hurt.map(h => h.name);
+    lines.push(...endOfRound(key, hurt));
     f.acted = []; f.guard = []; f.hidden = [];
 
     lines.push(...buryFoes(f));
@@ -272,6 +271,23 @@ function enemyRound(f, key, only) {
         lines.push(`Nobody is left standing there. Send someone to ${names(down)}, win the fight, and say help ${down[0].name}.`,
             heroCue(up[0]), `You are with ${up[0].name}.`);
     }
+    return lines;
+}
+
+// Every round, a Ring of Regeneration heals the hero who wears it by
+// 50, and each further ring by 50 more, whether or not they were hit.
+// Then everyone who was hurt or healed reads out one short line.
+function endOfRound(key, hurt) {
+    const lines = [];
+    justTold = [];
+    fighters(key).forEach(h => {
+        const count = h.equippedRings.filter(r => r === 'Ring of Regeneration').length;
+        const healed = Math.min(50 * count, h.maxHealth - h.health);
+        if (healed > 0) h.health += healed;
+        else if (!hurt.includes(h)) return;
+        lines.push(`${h.name}: ${healed > 0 ? `ring${count > 1 ? 's heal' : ' heals'} ${healed}, ` : ''}${vitals(h)}.`);
+        justTold.push(h.name);
+    });
     return lines;
 }
 
