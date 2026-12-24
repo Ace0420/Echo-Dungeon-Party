@@ -517,7 +517,7 @@ useShrine = function () {
         all.forEach((h, i) => { h.purse += Math.floor(100 / all.length) + (i < 100 % all.length ? 1 : 0); });
         speak(`${blessed} You find 100 gold, shared by everyone.`);
     } else {
-        speakSequence([`${blessed} ${experienceFor(50)} experience each for ${names(all)}.`, ...shareExperience(all, 50)]);
+        speakSequence([`${blessed} ${experienceLine(all, 50, 1)}`, ...shareExperience(all, 50)]);
     }
 };
 

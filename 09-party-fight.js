@@ -347,11 +347,19 @@ gainExperience = function (amount, then) {
     coreGainExperience(has(game.player, CRYSTAL) ? amount : experienceFor(amount), then);
 };
 
+// "200 experience each for Bruno and Violet." When something multiplied it:
+// "Experience times 2, 200 total each for Bruno and Violet."
+function experienceLine(heroes, amount, times) {
+    const total = experienceFor(amount);
+    times *= total / amount;
+    const who = `${heroes.length > 1 ? 'each ' : ''}for ${names(heroes)}.`;
+    return times > 1 ? `Experience times ${times}, ${total} total ${who}` : `${total} experience ${who}`;
+}
+
 // Gives every one of these heroes the same experience. Returns the
 // lines to say: only who levels up, as the caller says the amount.
 function shareExperience(heroes, amount) {
     const lines = [];
-    if (experienceFor(amount) > amount) lines.push('The Crystal of Experience doubled the experience.');
     heroes.forEach(h => asHero(h, () => {
         const fallen = !isUp(h);
         const said = capture(() => gainExperience(amount)).filter(l => !/^You gained \d+ exp/.test(l));
@@ -366,13 +374,13 @@ function winFight(f, key) {
     const here = fighters(key);
     const room = game.dungeon.grid[key];
     delete party.fights[key];
-    let gold = f.gold, exp = f.exp;
+    let gold = f.gold, exp = f.exp, times = 1;
     if (here.some(h => has(h, "Merchant's Lucky Coin"))) gold = Math.floor(gold * 1.5);
-    if (here.some(h => has(h, 'Charm of Fortune'))) { gold *= 2; exp *= 2; }
+    if (here.some(h => has(h, 'Charm of Fortune'))) { gold *= 2; exp *= 2; times = 2; }
     here[0].gold += gold;           // for everyone in the room
     // Experience is shared by whoever fought. Alone is riskier but teaches more.
     const share = Math.ceil(exp / here.length);
-    const lines = [`Victory! ${gold} gold, and ${experienceFor(share)} experience ${here.length > 1 ? 'each ' : ''}for ${names(here)}.`];
+    const lines = [`Victory! ${gold} gold. ${experienceLine(here, share, times)}`];
     lines.push(...shareExperience(here, share));
     here.forEach(h => {
         // Special potions last three battles.
