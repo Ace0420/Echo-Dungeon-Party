@@ -15,29 +15,63 @@ body{margin:0;background:#17131c;color:#f3ecdf;font:18px/1.45 Verdana,"DejaVu Sa
 #micButton.listening{background:#0d4a34}
 #micButton.start-button{background:#3a1f4d}
 #micButton:focus-visible{outline:4px solid #ffd166;outline-offset:-6px}
-/* The picture for sighted friends. Taps pass through it. */
-#view{position:relative;pointer-events:none;height:100%;display:grid;gap:14px;padding:16px;grid-template-rows:auto auto minmax(0,1fr) auto;max-width:1100px;margin:auto}
-h1{font-size:clamp(28px,7vw,44px);line-height:1.05;margin:0}
+/* The picture for sighted friends. Taps pass through it to the big
+   button, except on the Story button, the story and the typing row. */
+#view{position:relative;pointer-events:none;height:100%;display:grid;gap:12px;padding:14px;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);grid-template-areas:"title" "story" "bar" "type";max-width:1500px;margin:auto}
+#title{grid-area:title}
+h1{font-size:clamp(28px,7vw,44px);line-height:1.05;margin:0 0 10px}
 .intro{margin:0;max-width:34em}
-.started h1,.started .intro{display:none}
-#board{display:none;gap:16px;align-items:center;grid-template-columns:minmax(0,min(46vw,34vh)) minmax(0,1fr)}
-.started #board{display:grid}
-#map{display:grid;grid-template:repeat(12,minmax(0,1fr))/repeat(12,minmax(0,1fr));gap:2px;aspect-ratio:1}
+.started #title,#board,#bar,.playing:not(.open) #story{display:none}
+#board{grid-area:board;gap:14px;min-height:0}
+.playing #board{display:grid}
+.playing #bar{display:flex}
+/* Playing: the picture gets the room. Tall screens stack it, and the
+   open story takes the map's place. */
+.playing #view{grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"board" "bar" "type"}
+.playing #board{grid-template-rows:minmax(0,1fr) auto}
+.playing.open #view{grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"board" "bar" "story" "type"}
+.open #mapBox{display:none}
+.open #board{grid-template-rows:auto}
+#mapBox{container-type:size;display:grid;place-items:center;min-height:0}
+#map{width:min(100cqw,100cqh);display:grid;grid-template:repeat(12,minmax(0,1fr))/repeat(12,minmax(0,1fr));gap:2px;aspect-ratio:1}
+/* Wide screens: the map, the heroes, and the story as a side bar. */
+@media(min-aspect-ratio:1/1){
+.playing #board{grid-template:minmax(0,1fr)/minmax(0,1.3fr) minmax(0,1fr);align-items:center}
+.open #mapBox{display:grid}
+#mapBox{height:100%}
+.playing.open #view{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr) minmax(0,min(40%,430px));grid-template-areas:"board story" "bar story" "type story"}
+}
+/* A phone on its side: the open story takes the map's place again. */
+@media(min-aspect-ratio:1/1) and (max-height:500px){.open #mapBox{display:none}.playing.open #board{grid-template:auto/minmax(0,1fr)}}
 #map div{background:#292231;border-radius:2px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:1px}
 #map .seen{background:#5b4c6b}#map .boss{background:#7a1f35}#map .fight{background:#d1495b}
 #map i{width:40%;height:40%;background:#ffd166;transform:rotate(45deg)}
 #map b,#heroes b{border-radius:50%;width:46%;aspect-ratio:1;background:#fff}
 #heroes b{display:inline-block;width:14px;margin-right:9px}
 b.h0{background:#ff9f5a!important}b.h1{background:#c79bff!important}b.h2{background:#5fe0b0!important}b.h3{background:#7cc4ff!important}
-#map b.down{opacity:.35}#map b.now{box-shadow:0 0 0 2px #fff}
-#heroes{max-width:360px}#heroes p{margin:0 0 9px}#heroes .now{font-weight:bold}
+#map b.down{opacity:.35}#map b.now{box-shadow:0 0 0 2px #17131c,0 0 0 5px #ffd166;z-index:1}
+#heroes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 6px;align-content:center}
+#heroes p{margin:0 0 3px;padding:3px 7px 1px;border:3px solid transparent;border-radius:10px}
+#heroes strong{display:block;font-weight:normal}
+#heroes .now{border-color:#ffd166;background:#33283f}
+#heroes .now strong{margin:-3px -7px 4px;padding:3px 7px;background:#ffd166;color:#17131c;font-weight:bold;font-size:1.1em}
+#heroes .now b{box-shadow:0 0 0 2px #17131c}
 #heroes span{display:block;font-size:.86em;line-height:1.3;padding-bottom:7px;margin-bottom:2px;background:linear-gradient(var(--bar) 0 0) 0 100%/var(--full) 5px no-repeat,linear-gradient(#3a3144 0 0) 0 100%/100% 5px no-repeat}
-#heroes small{font-size:.8em;font-weight:normal;color:#ffd166}
+#heroes small{font-size:.8em;font-weight:normal;color:#ffd166}#heroes .now small{color:inherit}
 #heroes .health{--bar:#ff7b86}#heroes .mana{--bar:#6db7ff}
-#log{overflow-y:auto;pointer-events:auto;touch-action:pan-y}
-#log p{margin:0 0 7px;color:#a99db5;max-width:40em}#log .new{color:#f3ecdf}#log .you{color:#ffd166}
-body:not(.typing) #log{pointer-events:none}
-#type{display:none;pointer-events:auto}
+#bar{grid-area:bar;gap:12px;align-items:center}
+#caption{flex:1;margin:0;height:2.7em;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#storyButton{pointer-events:auto;min-height:52px;padding:0 18px;border:2px solid #ffd166;border-radius:10px;background:#17131c;color:#ffd166;font-weight:bold;cursor:pointer}
+.open #storyButton{background:#ffd166;color:#17131c}
+#storyButton:focus-visible,#log:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#story{grid-area:story;min-height:0}
+#log{height:100%;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto;touch-action:pan-y}
+.playing #log{padding:10px 14px;border-radius:10px;background:#241d2c}
+#log p{margin:0 0 7px;color:#b9aec4;max-width:40em}#log .new{color:#f3ecdf}#log .you{color:#ffd166;margin-top:16px}
+#log .reading{border-left:4px solid #ffd166;padding-left:9px}#log .reading:not(.you){color:#fff}
+body:not(.playing) #log{pointer-events:none}
+body.typing #log{pointer-events:auto}
+#type{grid-area:type;display:none;pointer-events:auto}
 .typing #type{display:block}
 #quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 button,input{font:inherit}
@@ -63,12 +97,18 @@ button,input{font:inherit}
 <div id="textDisplay" class="sr" role="status" aria-live="polite"></div>
 <button id="micButton" class="start-button" onclick="handleClick()" aria-label="Tap anywhere to talk. With TalkBack on, double tap anywhere."></button>
 <div id="view">
-  <div>
+  <div id="title">
     <h1 aria-hidden="true">Echo Dungeon Party</h1>
     <p class="intro" aria-hidden="true">Lead your heroes through the dark by voice. Split up, walk up to five rooms in any direction, and come running when someone is in trouble.</p>
   </div>
-  <div id="board" aria-hidden="true"><div id="map"></div><div id="heroes"></div></div>
-  <div id="log" aria-hidden="true"></div>
+  <div id="board" aria-hidden="true"><div id="mapBox"><div id="map"></div></div><div id="heroes"></div></div>
+  <div id="bar">
+    <p id="caption" aria-hidden="true"></p>
+    <button type="button" id="storyButton" aria-expanded="false" aria-controls="story">Story</button>
+  </div>
+  <!-- Everything the narrator said. Not a live region: the voice already
+       says new lines, so a screen reader must not say them again. -->
+  <section id="story" aria-label="Story so far"><div id="log" aria-hidden="true"></div></section>
   <div id="type">
     <div id="quick">
       <button type="button" id="quickStart">Quick start</button>
@@ -85,19 +125,19 @@ button,input{font:inherit}
     </form>
   </div>
 </div>
-<script src="01-core.js?v=20261224g"></script>
-<script src="02-speech.js?v=20261224g"></script>
-<script src="03-dungeon.js?v=20261224g"></script>
-<script src="04-combat.js?v=20261224g"></script>
-<script src="05-merchant.js?v=20261224g"></script>
-<script src="06-saveload.js?v=20261224g"></script>
-<script src="07-party.js?v=20261224g"></script>
-<script src="08-party-walk.js?v=20261224g"></script>
-<script src="09-party-fight.js?v=20261224g"></script>
-<script src="10-party-orders.js?v=20261224g"></script>
+<script src="01-core.js?v=20261224i"></script>
+<script src="02-speech.js?v=20261224i"></script>
+<script src="03-dungeon.js?v=20261224i"></script>
+<script src="04-combat.js?v=20261224i"></script>
+<script src="05-merchant.js?v=20261224i"></script>
+<script src="06-saveload.js?v=20261224i"></script>
+<script src="07-party.js?v=20261224i"></script>
+<script src="08-party-walk.js?v=20261224i"></script>
+<script src="09-party-fight.js?v=20261224i"></script>
+<script src="10-party-orders.js?v=20261224i"></script>
 <script src="echo-hub-link.js"></script>
-<script src="11-main.js?v=20261224g"></script>
-<script src="12-party-gear.js?v=20261224g"></script>
-<script src="13-party-shares.js?v=20261224g"></script>
+<script src="11-main.js?v=20261224i"></script>
+<script src="12-party-gear.js?v=20261224i"></script>
+<script src="13-party-shares.js?v=20261224i"></script>
 </body>
 </html>

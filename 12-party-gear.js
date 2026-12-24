@@ -365,7 +365,7 @@ function sayWhoseBag(find) {
     return function () {
         const h = game.player;
         const before = h.inventory.length;
-        const welcome = game.currentRoom.content === 'welcome_chest';
+        const welcome = game.currentRoom.content === 'welcome_chest' && !game.currentRoom.looted;
         find();
         if (welcome) speak('Heroes in the same room share their gold and potions. One who leaves takes an equal share.');
         const added = h.inventory.slice(before).filter(name => !isDrink(name));
