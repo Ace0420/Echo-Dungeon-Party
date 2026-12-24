@@ -147,7 +147,10 @@ function drawMap() {
         const b = document.createElement('b');
         b.className = `h${i}`;
         p.className = h === game.player ? 'now' : '';
-        p.append(b, h.name, meter('health', h.health, h.maxHealth), meter('mana', h.mana, h.maxMana));
+        const rings = document.createElement('small');
+        const n = h.equippedRings.length;
+        if (n) rings.textContent = ` ${n} ring${n > 1 ? 's' : ''}`;
+        p.append(b, h.name, rings, meter('health', h.health, h.maxHealth), meter('mana', h.mana, h.maxMana));
         return p;
     }));
 }

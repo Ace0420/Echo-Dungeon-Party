@@ -54,6 +54,28 @@ function classFor(name) {
     return data && data.class || '';
 }
 
+// "2 Rings of Regeneration and 1 Ring of Vitality"
+const numbered = list => counted(list).replace(/(^|, | and )the /g, '$11 ');
+const REGEN = 'Ring of Regeneration';
+const healsBy = list => 50 * list.filter(i => i === REGEN).length;
+const healNote = list => healsBy(list) ? `, healing ${healsBy(list)} every round of a fight` : '';
+
+function ringCount(h) {
+    const on = h.equippedRings;
+    return on.length ? `${h.name} is wearing ${numbered(on)}${healNote(on)}.` : `${h.name} is wearing no rings.`;
+}
+
+// "how many rings do we have", "how many boots does Violet have", "rings"
+function tellCounts(items, heroes) {
+    speakSequence(heroes.map(h => {
+        const on = wearing(h).map(([, name]) => name).filter(i => items.includes(i));
+        const bag = h.inventory.concat(h.junkBag).filter(i => items.includes(i));
+        const parts = [on.length ? `wearing ${numbered(on)}${healNote(on)}` : '',
+            bag.length ? `${numbered(bag)} in the bag` : ''].filter(Boolean);
+        return `${h.name}: ${parts.join('. Also ') || 'none'}.`;
+    }));
+}
+
 // What to say so that the right hero puts it on, or reads it
 function howToUse(owner, item) {
     if (!canWear(item) && !isBook(item)) return '';
@@ -83,7 +105,7 @@ function tellWhoHas(items) {
         const on = wearing(h).map(([, name]) => name).filter(i => items.includes(i));
         const bag = h.inventory.filter(i => items.includes(i));
         const junk = h.junkBag.filter(i => items.includes(i));
-        if (on.length) { worn.push(`${h.name} is wearing ${counted(on)}.`); anyWorn = true; }
+        if (on.length) { worn.push(`${h.name} is wearing ${items.every(isRing) ? numbered(on) + healNote(on) : counted(on)}.`); anyWorn = true; }
         if (bag.length) {
             carried.push(`${h.name} has ${counted(bag)} in the bag${bag.some(canWear) ? ', not worn' : ''}.`);
             [...new Set(bag)].forEach(i => advice.push(howToUse(h, i)));
@@ -101,6 +123,13 @@ function gearQuestion(cmd) {
     const wear = /\b(wear|wears|wearing|equipped|put on|has on|have on)\b/.test(cmd);
     const hold = /\b(has|have|got|carries|carrying|holds|holding|owns|bought|found|bag|inventory|gear)\b/.test(cmd);
 
+    if (/\bhow many\b/.test(cmd) && !/\b(rooms?|enemies|enemy|steps|heroes)\b/.test(cmd) || !game.merchantOpen && /^(our |my |the )?rings$/.test(cmd)) {
+        const items = itemsSaid(owned, cmd);
+        const one = pointedHero(cmd);
+        if (items.length) { tellCounts(items, one ? [one] : party.heroes); return true; }
+        speak(/\brings?\b/.test(cmd) ? 'Nobody in the party has a ring yet.' : `I heard ${cmd}. Nobody in the party has any.`);
+        return true;
+    }
     if (/\b(who|who's|whos|whose|anyone|anybody|someone|somebody|nobody)\b/.test(cmd) && (wear || hold)) {
         const items = itemsSaid(owned, cmd);
         if (items.length) { tellWhoHas(items); return true; }
@@ -194,8 +223,16 @@ function named(fn) {
             .replace(/You have (\d+) rings? equipped\./, (all, count) => `${n} is wearing ${count} ring${count === '1' ? '' : 's'}.`)));
     };
 }
-equipRing = named(equipRing);
-removeRing = named(removeRing);
+// Then the count, so it is always clear who has how many.
+const withCount = fn => function (command) {
+    const h = game.player, before = h.equippedRings.length;
+    const lines = capture(() => named(fn)(command));
+    if (h.equippedRings.length !== before) {
+        speakSequence([...lines.map(l => l.replace(/ ?\S+ now heals \d+ every round of a fight!/, '').replace(/ ?\S+ is wearing \d+ rings?\./, '')), ringCount(h)]);
+    } else speakSequence(lines);
+};
+equipRing = withCount(equipRing);
+removeRing = withCount(removeRing);
 
 const coreItemEffectText = itemEffectText;
 itemEffectText = name => name === CRYSTAL ? 'It doubles the experience of the whole party.'
@@ -293,10 +330,10 @@ buyFromMerchant = function (command) {
         .replace(/^You bought (the )?/, `${n} bought the `)
         .replace(/^You drink/, `${n} drinks`)
         .replace('You now gain double experience', 'The whole party now gains double experience')
-        .replace('You now heal 50 health per turn in combat', `It heals ${n} by 50 every round of a fight`)
+        .replace(/ You now heal 50 health per turn in combat!/, '')
         .replace(/You now (heal|gain)/, `${n} now $1s`)
         .replace(/You will/, `${n} will`)
-        .replace(/You have (\d+) Rings of Regeneration equipped\. /, (all, count) => count > 1 ? `That makes ${count} of them. ` : ''));
+        .replace(/You have (\d+) Rings of Regeneration equipped\. /, ringCount(h) + ' '));
     speakSequence(lines);
     if (slots !== WORN_SLOTS.map(s => h[s]).join()) {
         Object.assign(h, before);       // fitGear adds the bonus, so V16's own adding must not count too

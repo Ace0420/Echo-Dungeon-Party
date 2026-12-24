@@ -603,6 +603,8 @@ function giveItem(giver, words) {
     giver.inventory.splice(giver.inventory.indexOf(best), 1);
     taker.inventory.push(best);
     speak(`${giver.name} gives ${taker.name} the ${best}.`);
+    const owns = h => wearing(h).map(([, name]) => name).concat(h.inventory).filter(i => i === best).length;
+    if (owns(giver) || owns(taker) > 1) speak(`${giver.name} has ${owns(giver) || 'none'} left, and ${taker.name} has ${owns(taker)}.`);
     if (canWear(best)) speak(`${taker.name} is not wearing it yet.`);
     if (howToUse(taker, best)) speak(howToUse(taker, best));
 }
@@ -651,6 +653,7 @@ function tellHelp() {
         'Say how much gold do we have, how many potions do we have, or experience.',
         `Other things are handed over in the same room: ${a.name} give ${b.name} the ring.`,
         `Say who is wearing what, or who has the ring. To put something on, say ${a.name} wear, and the item.`,
+        'Say rings, or how many and an item, to hear how many each hero has.',
         'Say inventory, gear, spells, or read book. Say repeat to hear the last thing again.',
         `Your party is saved after every order. To change players, say load and a name, list saves, or new player. Save Bob gives your party the name Bob.`,
         ...(window.EchoHubLink ? [window.EchoHubLink.helpLine()] : [])

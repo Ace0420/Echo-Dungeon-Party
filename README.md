@@ -21,6 +21,7 @@ Tap anywhere, then talk. Say **who**, then **what**.
 | "Who is wearing the ring?" / "Who has the mask?" / "Who is wearing what?" | Whose it is, and what to say to put it on |
 | "Experience" | Every hero's level and experience |
 | "Violet read book" | Learns a skill. A book only teaches its own class |
+| "Rings" / "How many rings does Violet have?" | How many each hero has, and what they heal |
 | "Jasper wear mask" / "Bruno remove ring" | Putting things on and taking rings off |
 | "Party" / "Where is Jasper?" / "What have we found?" | Reports |
 | "Hub" | Back to the Echo Hub |
