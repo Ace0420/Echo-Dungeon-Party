@@ -147,9 +147,18 @@ function drawMap() {
         const b = document.createElement('b');
         b.className = `h${i}`;
         p.className = h === game.player ? 'now' : '';
-        p.append(b, `${h.name} ${h.health}/${h.maxHealth}`);
+        p.append(b, h.name, meter('health', h.health, h.maxHealth), meter('mana', h.mana, h.maxMana));
         return p;
     }));
+}
+
+// "Mana 120/140" with a bar under it, as full as the hero's mana
+function meter(kind, now, max) {
+    const line = document.createElement('span');
+    line.className = kind;
+    line.style.setProperty('--full', `${Math.round(100 * now / max)}%`);
+    line.textContent = `${kind === 'mana' ? 'Mana' : 'Health'} ${now}/${max}`;
+    return line;
 }
 
 micButton.addEventListener('contextmenu', e => e.preventDefault());

@@ -57,12 +57,17 @@ function enterFight(group) {
     return lines.concat(promptTurn(f, key));
 }
 
+// Health and mana together, short, because it is heard every round.
+const vitals = h => `${h.health} health, ${h.mana} mana`;
+let justTold = [];      // names whose numbers were said a moment ago
+
 // Hands control to the next hero in this fight who has not acted.
 function promptTurn(f, key) {
     const next = fighters(key).find(h => !f.acted.includes(h.name));
     if (!next) return [];
     setActive(next);
-    const lines = [heroCue(next), `${next.name}'s turn.`];
+    const lines = [heroCue(next), `${next.name}'s turn.${justTold.includes(next.name) ? '' : ` ${vitals(next)}.`}`];
+    justTold = [];
     if (fightHints < 2) {
         fightHints++;
         lines.push('Say attack, defend, special, cast and a spell, health potion, or flee. Or say everyone attack.');
@@ -173,7 +178,7 @@ function castInFight(h, f, name) {
     if (hasEffect(h, 'arcanemaster')) power *= 2;
     if (hasEffect(h, 'lucky')) power *= 2;
 
-    const lines = [`${h.name} uses ${name}!`];
+    const lines = [`${h.name} uses ${name}! ${h.mana} mana left.`];
     if (data.type === 'timestop') {
         f.foes.forEach(x => { x.held = 2; });
         return lines.concat('Time stops. No enemy can act for 2 rounds!');
@@ -251,8 +256,9 @@ function enemyRound(f, key, only) {
     hurt.filter(isUp).forEach(h => {
         const regen = 50 * h.equippedRings.filter(r => r === 'Ring of Regeneration').length;
         if (regen) h.health = Math.min(h.maxHealth, h.health + regen);
-        lines.push(`${h.name} has ${h.health} health.`);
+        lines.push(`${h.name}: ${vitals(h)}.`);
     });
+    justTold = hurt.map(h => h.name);
     f.acted = []; f.guard = []; f.hidden = [];
 
     lines.push(...buryFoes(f));

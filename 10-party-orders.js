@@ -339,11 +339,25 @@ function playOrder(text) {
     for (const key in party.fights) before[key] = fighters(key).map(h => h.name);
 
     let timePassed = false;
-    for (const order of splitOrders(text)) {
-        if (runOrder(order)) timePassed = true;
-        if (party.heroes.every(h => !isUp(h))) return;
-    }
-    if (timePassed) speakSequence(tickFights(before));
+    speakSequence(lastTurnOnly(capture(() => {
+        for (const order of splitOrders(text)) {
+            if (runOrder(order)) timePassed = true;
+            if (party.heroes.every(h => !isUp(h))) return;
+        }
+        if (timePassed) speakSequence(tickFights(before));
+    })));
+}
+
+// "Everyone attack" passes the turn along several times. Only the last
+// "Violet's turn" still matters, and only if she has not acted since.
+function lastTurnOnly(lines) {
+    const isTurn = l => typeof l === 'string' && /'s turn\./.test(l);
+    let last = lines.map(isTurn).lastIndexOf(true);
+    const who = last >= 0 && lines[last].split("'s turn.")[0] + ' ';
+    if (who && lines.slice(last + 1).some(l => typeof l === 'string' && l.startsWith(who))) last = lines.length + 1;
+    // The hero's two notes come before the line, and the first hints after it.
+    return lines.filter((l, i) => i >= last - 1 || !(isTurn(l) || l.sound && isTurn(lines[i + 1]) ||
+        i && isTurn(lines[i - 1]) && /^Say attack, defend/.test(l)));
 }
 
 // Returns true when it took time (walking or meditating).
