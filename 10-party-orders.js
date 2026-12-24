@@ -31,7 +31,7 @@ const GAME_WORDS = new Set(('north south east west northeast northwest southeast
     'give hand help revive rescue go walk move come group gather regroup everyone everybody all both then and the to with save load ' +
     'new game hint repeat again found boss entrance hero next switch enemies enemy one two three four five six seven eight nine ten ' +
     'steps spaces rooms yes no male female human elf dwarf orc halfling warrior mage rogue make own quick start continue lockpicks ' +
-    'way far every here there have has is are toward follow join hit strike this that not')
+    'way far every here there have has is are toward follow join hit strike this that not wearing wears carrying anyone anybody bag')
     .split(' '));
 [...Object.values(equipment).flat(), ...merchantItems, ...treasures, ...rings, ...abilities]
     .forEach(i => i.name.toLowerCase().split(/[^a-z]+/).forEach(w => GAME_WORDS.add(w)));
@@ -311,6 +311,7 @@ function playOrder(text) {
     if (/\bhint\b/.test(cmd)) { tellHint(); return; }
     if (/\bsave\b/.test(cmd)) { renameParty(cmd); saveGame(); return; }
     if (/^(party|everyone|everybody|party status|status of (the )?party|(everyone|everybody|all) status|how is everyone)$/.test(cmd)) { tellParty(); return; }
+    if (gearQuestion(cmd)) return;
     if (/\bwhere\b.*\b(everyone|everybody|party|we|all|they)\b/.test(cmd)) { tellWhere(party.heroes); return; }
     if (/\bwhere\b/.test(cmd)) {
         const h = pointedHero(cmd);
@@ -395,6 +396,12 @@ function runOrder({ who, all, words }) {
             continue;
         }
         setActive(h);
+        if (!one && /\b(gear|equipment|equipped|wearing)\b/.test(words)) { speakSequence(gearLines(h)); continue; }
+        if (!one && /\b(inventory|items|bag)\b/.test(words)) {
+            speak(bagLine(h));
+            if (h === heroes[heroes.length - 1]) tellShares();
+            continue;
+        }
         if (!one) speak(`${h.name}:`);
         exploreAction(h, words);
         if (/\b(meditate|rest)\b/.test(words)) time = true;
@@ -448,6 +455,9 @@ function exploreAction(h, words) {
     if (/\b(stairs?|go down|descend)\b/.test(words)) return useStairs();
     if (/\bfountain|drink water\b/.test(words)) return useFountain();
     if (/\block ?picks?\b|\bpick the lock\b/.test(words)) return useLockpicks();
+    if (/^(buy|purchase)\b/.test(words)) return speak('You are not in a shop. Find a merchant, and say merchant.');
+    if (TAKE_OFF.test(words)) return takeOffOrder(h, words);
+    if (WEAR.test(words)) return wearOrder(h, words);
     if (/\b(spells?|abilities|skills)\b/.test(words)) return speakSequence(spellReport(h));
     if (/\b(look|where am i)\b/.test(words) && !/look at/.test(words)) {
         describeRoom();
@@ -544,10 +554,16 @@ function giveItem(giver, words) {
         const s = hits / parts.length + hits / 10;
         if (hits && s > score) { best = item; score = s; }
     });
+    if (best && isDrink(best)) {
+        speak(`${giver.name} and ${taker.name} are together, so they already share potions. Say ${taker.name} ${/Mana/.test(best) ? 'mana' : 'health'} potion to drink one.`);
+        return;
+    }
     if (!best) { speak(`${giver.name} does not carry that. Say ${giver.name} inventory to hear the bag.`); return; }
     giver.inventory.splice(giver.inventory.indexOf(best), 1);
     taker.inventory.push(best);
     speak(`${giver.name} gives ${taker.name} the ${best}.`);
+    if (canWear(best)) speak(`${taker.name} is not wearing it yet.`);
+    if (howToUse(taker, best)) speak(howToUse(taker, best));
 }
 
 // ------------------------------------------------------------
@@ -569,7 +585,8 @@ function tellParty() {
         ? `${h.name}, level ${h.level}: ${h.health} of ${h.maxHealth} health, ${h.mana} mana.`
         : `${h.name} is down.`));
     tellWhere(party.heroes);
-    speak(`Floor ${game.dungeon.currentLevel}. ${party.gold} gold. ${game.player.name} acts next.`);
+    tellShares();
+    speak(`Floor ${game.dungeon.currentLevel}. ${game.player.name} acts next.`);
 }
 
 function tellHelp() {
@@ -584,8 +601,11 @@ function tellHelp() {
         `If a hero falls, reach them and say help ${b.name}.`,
         'In rooms: open chest, use fountain, use shrine, merchant, search, use stairs, meditate.',
         `Say party to hear how everyone is, where is ${b.name}, or what have we found.`,
-        `Say ${a.name} give ${b.name} a health potion, to share. Gold is always shared.`,
-        'Say inventory, gear, spells, equip and an item, or read book. Say repeat to hear the last thing again.',
+        'Heroes in the same room share gold and potions. One who leaves takes an equal share, and it goes back together when you meet again.',
+        'Say how much gold do we have, or how many potions do we have.',
+        `Other things are handed over in the same room: ${a.name} give ${b.name} the ring.`,
+        `Say who is wearing what, or who has the ring. To put something on, say ${a.name} wear, and the item.`,
+        'Say inventory, gear, spells, or read book. Say repeat to hear the last thing again.',
         `Your party is saved after every order. To change players, say load and a name, list saves, or new player. Save Bob gives your party the name Bob.`,
         ...(window.EchoHubLink ? [window.EchoHubLink.helpLine()] : [])
     ]);
@@ -598,7 +618,7 @@ const HINTS = [
     'Nobody can flee from the boss, so gather first. It strikes twice when it faces a group.',
     'A fountain heals everyone standing in the room.',
     'Enemies near the entrance are weak. The outer rooms are far more dangerous.',
-    'Found gear for another class? Carry it to the right hero and give it to them.',
+    'Found gear or a book for another class? Carry it to the right hero and give it to them.',
     'Rogues can say use lockpicks at a chest for extra loot.',
     'Walking diagonally, like south east, covers ground fastest.'
 ];
