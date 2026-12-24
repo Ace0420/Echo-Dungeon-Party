@@ -150,7 +150,11 @@ function drawMap() {
         const rings = document.createElement('small');
         const n = h.equippedRings.length;
         if (n) rings.textContent = ` ${n} ring${n > 1 ? 's' : ''}`;
-        p.append(b, h.name, rings, meter('health', h.health, h.maxHealth), meter('mana', h.mana, h.maxMana));
+        // The words "Violet's turn" as well as the color, so nobody has to
+        // tell colors apart to see who acts.
+        const name = document.createElement('strong');
+        name.append(b, h === game.player ? `${h.name}'s turn` : h.name, rings);
+        p.append(name, meter('health', h.health, h.maxHealth), meter('mana', h.mana, h.maxMana));
         return p;
     }));
 }
