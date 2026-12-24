@@ -325,6 +325,21 @@ gainExperience = function (amount, then) {
     coreGainExperience(has(game.player, CRYSTAL) ? amount : experienceFor(amount), then);
 };
 
+// Gives every one of these heroes the same experience. Returns the
+// lines to say: only who levels up, as the caller says the amount.
+function shareExperience(heroes, amount) {
+    const lines = [];
+    if (experienceFor(amount) > amount) lines.push('The Crystal of Experience doubled the experience.');
+    heroes.forEach(h => asHero(h, () => {
+        const fallen = !isUp(h);
+        const said = capture(() => gainExperience(amount)).filter(l => !/^You gained \d+ exp/.test(l));
+        // A shrine can reach a fallen hero. A new level does not wake them.
+        if (fallen) h.health = 0;
+        lines.push(...said.map(l => fallen && typeof l === 'string' ? l.replace(/, with .*/, ', but still down.') : l));
+    }));
+    return lines;
+}
+
 function winFight(f, key) {
     const here = fighters(key);
     const room = game.dungeon.grid[key];
@@ -336,13 +351,12 @@ function winFight(f, key) {
     // Experience is shared by whoever fought. Alone is riskier but teaches more.
     const share = Math.ceil(exp / here.length);
     const lines = [`Victory! ${gold} gold, and ${experienceFor(share)} experience ${here.length > 1 ? 'each ' : ''}for ${names(here)}.`];
-    if (experienceFor(share) > share) lines.push('The Crystal of Experience doubled the experience.');
-    here.forEach(h => asHero(h, () => {
-        lines.push(...capture(() => gainExperience(share)).filter(l => !/^You gained \d+ exp/.test(l)));
+    lines.push(...shareExperience(here, share));
+    here.forEach(h => {
         // Special potions last three battles.
         h.activeEffects.forEach(x => { if (x.duration) x.duration--; });
         h.activeEffects = h.activeEffects.filter(x => x.duration !== 0);
-    }));
+    });
     if (f.isBoss) {
         Object.assign(room, { type: 'treasure', content: 'boss_chest', looted: false });
         lines.push('The boss is beaten! It leaves a great chest. Say open chest.',

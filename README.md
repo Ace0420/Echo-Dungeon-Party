@@ -19,6 +19,7 @@ Tap anywhere, then talk. Say **who**, then **what**.
 | "How many potions do we have?" / "How much gold do we have?" | What each group shares |
 | "Bruno give Violet the ring" | Heroes in the same room hand things over |
 | "Who is wearing the ring?" / "Who has the mask?" / "Who is wearing what?" | Whose it is, and what to say to put it on |
+| "Experience" | Every hero's level and experience |
 | "Violet read book" | Learns a skill. A book only teaches its own class |
 | "Jasper wear mask" / "Bruno remove ring" | Putting things on and taking rings off |
 | "Party" / "Where is Jasper?" / "What have we found?" | Reports |
@@ -37,6 +38,7 @@ The game asks for your name, and saves your party under it after every order. Se
 - Eight directions, 5 rooms at most per order. A walk stops when a fight starts.
 - A fight belongs to a room. Each hero there acts once, then the enemies act.
 - Heroes elsewhere can come to help. Walking or meditating while others fight gives the enemies a turn.
+- A shrine blesses every hero, wherever they are.
 - One Crystal of Experience doubles experience for the whole party.
 - Whoever fights shares the experience, so going alone is riskier but teaches more.
 - A fallen hero can be helped up from the same room. If everyone falls, the party wakes at the entrance and loses half its gold.

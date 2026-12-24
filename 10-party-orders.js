@@ -309,6 +309,7 @@ function playOrder(text) {
     }
     if (/^help$|\b(commands|help me)$/.test(cmd)) { tellHelp(); return; }
     if (/\bhint\b/.test(cmd)) { tellHint(); return; }
+    if (/\b(experience|xp)\b/.test(cmd) && !/\b(crystal|buy|sell|examine)\b/.test(cmd)) { tellExperience(); return; }
     if (/\bsave\b/.test(cmd)) { renameParty(cmd); saveGame(); return; }
     if (/^(party|everyone|everybody|party status|status of (the )?party|(everyone|everybody|all) status|how is everyone)$/.test(cmd)) { tellParty(); return; }
     if (gearQuestion(cmd)) return;
@@ -480,6 +481,32 @@ useFountain = function () {
     speak(`${names(here)} drink${here.length > 1 ? '' : 's'} deep. Health and mana are full again!`);
 };
 
+// A shrine blesses every hero, wherever they are. The blessings and
+// amounts are V16's.
+const coreShrine = useShrine;
+useShrine = function () {
+    const room = game.currentRoom;
+    if (room.type !== 'special' || room.content !== 'shrine' || room.used) { coreShrine(); return; }
+    room.used = true;
+    const all = party.heroes;
+    const gift = ['health', 'mana', 'gold', 'experience'][Math.floor(Math.random() * 4)];
+    const blessed = 'The shrine blesses the whole party!';
+    if (gift === 'health') {
+        // More room for health, but a fallen hero still needs helping up.
+        all.forEach(h => { h.maxHealth += 50; if (isUp(h)) h.health += 50; });
+        speak(`${blessed} Everyone's maximum health goes up by 50.`);
+    } else if (gift === 'mana') {
+        all.forEach(h => { h.maxMana += 50; h.mana += 50; });
+        speak(`${blessed} Everyone's maximum mana goes up by 50.`);
+    } else if (gift === 'gold') {
+        // Into each purse, so heroes who are apart keep what they had.
+        all.forEach((h, i) => { h.purse += Math.floor(100 / all.length) + (i < 100 % all.length ? 1 : 0); });
+        speak(`${blessed} You find 100 gold, shared by everyone.`);
+    } else {
+        speakSequence([`${blessed} ${experienceFor(50)} experience each for ${names(all)}.`, ...shareExperience(all, 50)]);
+    }
+};
+
 // V16 lets a hero wear any class's gear. With three classes sharing
 // loot, say who it is meant for instead.
 const coreEquipItem = equipItem;
@@ -589,6 +616,11 @@ function tellParty() {
     speak(`Floor ${game.dungeon.currentLevel}. ${game.player.name} acts next.`);
 }
 
+function tellExperience() {
+    speakSequence([...party.heroes.map(h => `${h.name}, level ${h.level}: ${h.experience} of ${h.experienceToNext} experience.`),
+        party.heroes.some(h => has(h, CRYSTAL)) ? 'The Crystal of Experience is doubling what everyone earns.' : ''].filter(Boolean));
+}
+
 function tellHelp() {
     const [a, b] = party.heroes;
     speakSequence([
@@ -602,7 +634,7 @@ function tellHelp() {
         'In rooms: open chest, use fountain, use shrine, merchant, search, use stairs, meditate.',
         `Say party to hear how everyone is, where is ${b.name}, or what have we found.`,
         'Heroes in the same room share gold and potions. One who leaves takes an equal share, and it goes back together when you meet again.',
-        'Say how much gold do we have, or how many potions do we have.',
+        'Say how much gold do we have, how many potions do we have, or experience.',
         `Other things are handed over in the same room: ${a.name} give ${b.name} the ring.`,
         `Say who is wearing what, or who has the ring. To put something on, say ${a.name} wear, and the item.`,
         'Say inventory, gear, spells, or read book. Say repeat to hear the last thing again.',
@@ -617,6 +649,7 @@ const HINTS = [
     'Heroes within 5 rooms of each other can reach a fight in one order.',
     'Nobody can flee from the boss, so gather first. It strikes twice when it faces a group.',
     'A fountain heals everyone standing in the room.',
+    'A shrine blesses the whole party, wherever they are.',
     'Enemies near the entrance are weak. The outer rooms are far more dangerous.',
     'Found gear or a book for another class? Carry it to the right hero and give it to them.',
     'Rogues can say use lockpicks at a chest for extra loot.',
