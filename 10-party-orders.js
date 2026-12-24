@@ -654,6 +654,7 @@ function tellHelp() {
         `Other things are handed over in the same room: ${a.name} give ${b.name} the ring.`,
         `Say who is wearing what, or who has the ring. To put something on, say ${a.name} wear, and the item.`,
         'Say rings, or how many and an item, to hear how many each hero has.',
+        'To go back over what was said, say story back, story forward, story start, or story end. Say open story or close story to show or hide it on the screen.',
         'Say inventory, gear, spells, or read book. Say repeat to hear the last thing again.',
         `Your party is saved after every order. To change players, say load and a name, list saves, or new player. Save Bob gives your party the name Bob.`,
         ...(window.EchoHubLink ? [window.EchoHubLink.helpLine()] : [])

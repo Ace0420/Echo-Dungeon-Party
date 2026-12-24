@@ -24,6 +24,8 @@ Tap anywhere, then talk. Say **who**, then **what**.
 | "Rings" / "How many rings does Violet have?" | How many each hero has, and what they heal |
 | "Jasper wear mask" / "Bruno remove ring" | Putting things on and taking rings off |
 | "Party" / "Where is Jasper?" / "What have we found?" | Reports |
+| "Open story" / "Close story" | Shows or hides everything the narrator said, like the Story button |
+| "Story back" / "Story forward" / "Story start" / "Story end" | Reads earlier or later parts aloud, and shows them |
 | "Hub" | Back to the Echo Hub |
 
 Say "help" for the rest.

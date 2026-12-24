@@ -109,25 +109,117 @@ function listen() {
 
 // ------------------------------------------------------------
 // THE SCREEN
-// For sighted friends and for testing. Screen readers skip it,
-// because the game already says everything out loud.
+// For sighted friends and for testing. Screen readers skip the
+// picture, because the game already says everything out loud. The
+// story is there for everyone, to go back over what was said.
 // ------------------------------------------------------------
 
 const log = document.getElementById('log');
 function showLines(lines, who) {
+    if (who === 'you' && storyCommand(lines[0])) return;     // asking for the story is not part of it
     if (who !== 'you') log.querySelectorAll('.new').forEach(p => p.classList.remove('new'));
+    // Someone reading further back stays where they are.
+    const following = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     lines.forEach(l => {
         const p = document.createElement('p');
-        p.textContent = l;
+        p.textContent = who === 'you' ? `You: ${l}` : l;
         p.className = who || 'new';
         log.append(p);
     });
-    while (log.children.length > 60) log.firstChild.remove();
-    log.scrollTop = log.scrollHeight;
+    while (log.children.length > 500) log.firstChild.remove();
+    if (following || who === 'you') log.scrollTop = log.scrollHeight;
+    if (lines.length) showCaption(who === 'you' ? `You: ${lines[0]}` : lines[0]);
 }
+
+// One line under the picture, like subtitles: what the voice says now.
+function showCaption(text) { document.getElementById('caption').textContent = text; }
+
+// The story opens and closes with its button, or by voice.
+const storyButton = document.getElementById('storyButton');
+function openStory(open) {
+    document.body.classList.toggle('open', open);
+    storyButton.setAttribute('aria-expanded', open);
+    storyButton.textContent = open ? 'Close story' : 'Story';
+    log.setAttribute('aria-hidden', !open);
+    log.tabIndex = open ? 0 : -1;       // arrow keys scroll it
+    if (open) log.scrollTop = log.scrollHeight;
+}
+storyButton.addEventListener('click', () => {
+    const open = !document.body.classList.contains('open');
+    openStory(open);
+    // A player who cannot see hears what they pressed, but never in
+    // place of something the narrator is still saying.
+    if (!(window.speechSynthesis && speechSynthesis.speaking) && !game.listening) {
+        coreSpeak(open ? 'Story open. Tap outside the story to talk.' : 'Story closed.');
+    }
+});
+// ------------------------------------------------------------
+// THE STORY BY VOICE
+// "Open story", "close story", "story back", "story forward",
+// "story start", "story end". Going back reads that part out loud too.
+// Every one has the word story in it, so "go back" is still a walk
+// and "open chest" is still a chest.
+// ------------------------------------------------------------
+
+let storyPart = null;       // which part is being reread, or null for the newest
+
+function storyCommand(text) {
+    const said = ' ' + text.toLowerCase().replace(/[^a-z ]+/g, ' ') + ' ';
+    if (party.stage !== 'playing' || !/ (story|storey|stories) /.test(said)) return '';
+    if (/ (close|hide|shut) /.test(said)) return 'close';
+    if (/ (back|backward|backwards|earlier|previous|before|up) /.test(said)) return 'back';
+    if (/ (forward|forwards|later|next|after|down) /.test(said)) return 'forward';
+    if (/ (start|beginning|first|top) /.test(said)) return 'start';
+    if (/ (end|latest|last|newest|bottom|read|hear) /.test(said)) return 'end';
+    if (/ (open|show|see) /.test(said) || /^ (the )?(story|storey|stories) $/.test(said)) return 'open';
+    return 'unknown';
+}
+
+// A part is one order and everything the narrator answered.
+function storyParts() {
+    const parts = [[]];
+    [...log.children].forEach(p => {
+        if (p.classList.contains('you') && parts[parts.length - 1].length) parts.push([]);
+        parts[parts.length - 1].push(p);
+    });
+    return parts.filter(part => part.length);
+}
+
+function tellStory(what) {
+    if (what === 'open' || what === 'close') {
+        openStory(what === 'open');
+        coreSpeak(what === 'open' ? 'Story open. Say story back or story forward to move through it, or close story.' : 'Story closed.');
+        return;
+    }
+    if (what === 'unknown') { coreSpeak('Say open story, close story, story back, story forward, story start, or story end.'); return; }
+    const parts = storyParts();
+    const last = parts.length - 1;
+    // Older parts may have been dropped or new ones added since.
+    const now = parts.findIndex(part => part[0] === storyPart);
+    const at = now < 0 ? last : now;
+    const to = { back: at - 1, forward: at + 1, start: 0, end: last }[what];
+    if (to < 0) { coreSpeak('That is the start of the story.'); return; }
+    if (to > last) { coreSpeak('That is the newest part of the story.'); return; }
+    storyPart = to === last ? null : parts[to][0];
+    if (!document.body.classList.contains('open')) openStory(true);
+    log.querySelectorAll('.reading').forEach(p => p.classList.remove('reading'));
+    parts[to].forEach(p => p.classList.add('reading'));
+    log.scrollTop += parts[to][0].getBoundingClientRect().top - log.getBoundingClientRect().top - 10;
+    voiceLines(parts[to].map(p => p.textContent.replace(/^You: (.*)/, 'You said: $1.')));
+}
+
+const talkCommand = processCommand;
+processCommand = function (command) {
+    const what = storyCommand(command);
+    if (what) { tellStory(what); return; }
+    storyPart = null;       // the adventure goes on, so back starts from the newest again
+    log.querySelectorAll('.reading').forEach(p => p.classList.remove('reading'));
+    talkCommand(command);
+};
 
 const map = document.getElementById('map');
 function drawMap() {
+    document.body.classList.toggle('playing', party.stage === 'playing' && party.heroes.length > 0);
     if (!party.heroes.length || party.stage !== 'playing') return;
     document.getElementById('quickStart').hidden = true;     // quick start is done with
     const cells = [];

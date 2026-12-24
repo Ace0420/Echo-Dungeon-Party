@@ -127,15 +127,19 @@ function capture(fn) {
 function sayAll(lines) {
     if (!lines.length) return;
     lastSaid = lines.slice();
-    stopSpeech();
     showLines(lines.filter(l => typeof l === 'string'));
-    // A line shown on screen was already logged, so go straight to V16's voice.
+    voiceLines(lines);
+}
+// Says lines one by one. They are in the story already, so this goes
+// straight to V16's voice and adds nothing to it.
+function voiceLines(lines) {
+    stopSpeech();
     (function next(i) {
         if (i >= lines.length) return;
         const l = lines[i];
         const token = speechToken;
         const go = () => { if (token === speechToken) next(i + 1); };
-        if (l.sound) playSound(l.sound, go); else coreSpeak(l, go);
+        if (l.sound) playSound(l.sound, go); else { showCaption(l); coreSpeak(l, go); }
     })(0);
 }
 
