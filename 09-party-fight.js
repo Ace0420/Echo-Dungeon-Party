@@ -57,12 +57,17 @@ function enterFight(group) {
     return lines.concat(promptTurn(f, key));
 }
 
+// Health and mana together, short, because it is heard every round.
+const vitals = h => `${h.health} health, ${h.mana} mana`;
+let justTold = [];      // names whose numbers were said a moment ago
+
 // Hands control to the next hero in this fight who has not acted.
 function promptTurn(f, key) {
     const next = fighters(key).find(h => !f.acted.includes(h.name));
     if (!next) return [];
     setActive(next);
-    const lines = [heroCue(next), `${next.name}'s turn.`];
+    const lines = [heroCue(next), `${next.name}'s turn.${justTold.includes(next.name) ? '' : ` ${vitals(next)}.`}`];
+    justTold = [];
     if (fightHints < 2) {
         fightHints++;
         lines.push('Say attack, defend, special, cast and a spell, health potion, or flee. Or say everyone attack.');
@@ -173,7 +178,7 @@ function castInFight(h, f, name) {
     if (hasEffect(h, 'arcanemaster')) power *= 2;
     if (hasEffect(h, 'lucky')) power *= 2;
 
-    const lines = [`${h.name} uses ${name}!`];
+    const lines = [`${h.name} uses ${name}! ${h.mana} mana left.`];
     if (data.type === 'timestop') {
         f.foes.forEach(x => { x.held = 2; });
         return lines.concat('Time stops. No enemy can act for 2 rounds!');
@@ -251,8 +256,9 @@ function enemyRound(f, key, only) {
     hurt.filter(isUp).forEach(h => {
         const regen = 50 * h.equippedRings.filter(r => r === 'Ring of Regeneration').length;
         if (regen) h.health = Math.min(h.maxHealth, h.health + regen);
-        lines.push(`${h.name} has ${h.health} health.`);
+        lines.push(`${h.name}: ${vitals(h)}.`);
     });
+    justTold = hurt.map(h => h.name);
     f.acted = []; f.guard = []; f.hidden = [];
 
     lines.push(...buryFoes(f));
@@ -325,6 +331,21 @@ gainExperience = function (amount, then) {
     coreGainExperience(has(game.player, CRYSTAL) ? amount : experienceFor(amount), then);
 };
 
+// Gives every one of these heroes the same experience. Returns the
+// lines to say: only who levels up, as the caller says the amount.
+function shareExperience(heroes, amount) {
+    const lines = [];
+    if (experienceFor(amount) > amount) lines.push('The Crystal of Experience doubled the experience.');
+    heroes.forEach(h => asHero(h, () => {
+        const fallen = !isUp(h);
+        const said = capture(() => gainExperience(amount)).filter(l => !/^You gained \d+ exp/.test(l));
+        // A shrine can reach a fallen hero. A new level does not wake them.
+        if (fallen) h.health = 0;
+        lines.push(...said.map(l => fallen && typeof l === 'string' ? l.replace(/, with .*/, ', but still down.') : l));
+    }));
+    return lines;
+}
+
 function winFight(f, key) {
     const here = fighters(key);
     const room = game.dungeon.grid[key];
@@ -336,13 +357,12 @@ function winFight(f, key) {
     // Experience is shared by whoever fought. Alone is riskier but teaches more.
     const share = Math.ceil(exp / here.length);
     const lines = [`Victory! ${gold} gold, and ${experienceFor(share)} experience ${here.length > 1 ? 'each ' : ''}for ${names(here)}.`];
-    if (experienceFor(share) > share) lines.push('The Crystal of Experience doubled the experience.');
-    here.forEach(h => asHero(h, () => {
-        lines.push(...capture(() => gainExperience(share)).filter(l => !/^You gained \d+ exp/.test(l)));
+    lines.push(...shareExperience(here, share));
+    here.forEach(h => {
         // Special potions last three battles.
         h.activeEffects.forEach(x => { if (x.duration) x.duration--; });
         h.activeEffects = h.activeEffects.filter(x => x.duration !== 0);
-    }));
+    });
     if (f.isBoss) {
         Object.assign(room, { type: 'treasure', content: 'boss_chest', looted: false });
         lines.push('The boss is beaten! It leaves a great chest. Say open chest.',
