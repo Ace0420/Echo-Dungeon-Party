@@ -62,13 +62,40 @@ const vitals = h => `${h.health} health, ${h.mana} mana`;
 let justTold = [];      // names whose numbers were said a moment ago
 
 // Hands control to the next hero in this fight who has not acted.
+// Nothing is said here: one order can touch several fights, so
+// tellTurn() names whoever has the turn once everything is settled.
+let turnDue = false;    // someone acted in a fight, or walked into one
+const waiting = h => isUp(h) && !!fightOf(h) && !fightOf(h).acted.includes(h.name);
+
 function promptTurn(f, key) {
-    const next = fighters(key).find(h => !f.acted.includes(h.name));
-    if (!next) return [];
-    setActive(next);
-    const lines = [heroCue(next), `${next.name}'s turn.${justTold.includes(next.name) ? '' : ` ${vitals(next)}.`}`];
-    justTold = [];
-    if (fightHints < 2) {
+    turnDue = true;
+    const next = fighters(key).find(waiting);
+    if (next) setActive(next);
+    return [];
+}
+
+// Decides who has the turn after an order, and says so when it is not
+// simply the hero the player just named. start: who had it before.
+function tellTurn(start, orders, timePassed) {
+    const last = orders[orders.length - 1];
+    const many = last.who.length > 1;
+    const expected = last.who.length === 1 ? last.who[0] : start;
+    let h = game.player;
+    if (!turnDue && !timePassed && last.words && waiting(start)) {
+        h = start;          // reading a bag or drinking a potion does not take the turn
+    } else if (many && !timePassed && !fightOf(h)) {
+        // An order to several heroes: a fight comes first, or else nothing changes.
+        h = [start, ...last.who].find(waiting) || (isUp(start) ? start : h);
+    }
+    if (!isUp(h)) h = party.heroes.find(waiting) || party.heroes.find(isUp);
+    if (fightOf(h) && !waiting(h)) h = fighters(roomKey(h)).find(waiting) || h;
+    setActive(h);
+
+    const fighting = !!fightOf(h);
+    const news = (turnDue || timePassed) && Object.keys(party.fights).length > 0;
+    if (h === expected && !news) return [];
+    const lines = [heroCue(h), `${h.name}'s turn.${!fighting || justTold.includes(h.name) ? '' : ` ${vitals(h)}.`}`];
+    if (fighting && fightHints < 2) {
         fightHints++;
         lines.push('Say attack, defend, special, cast and a spell, health potion, or flee. Or say everyone attack.');
     }
@@ -118,6 +145,7 @@ function fightAction(h, words) {
 
 // Checks who fell, then passes the turn or lets the enemies act.
 function afterAction(f, key) {
+    turnDue = true;
     const lines = buryFoes(f);
     if (!f.foes.length) {
         // The enemies fell before their turn, but the round still counts for the rings.
@@ -268,8 +296,7 @@ function enemyRound(f, key, only) {
         if (!up.length) return lines.concat(partyFalls());
         setActive(up[0]);
         const down = heroesAt(key);
-        lines.push(`Nobody is left standing there. Send someone to ${names(down)}, win the fight, and say help ${down[0].name}.`,
-            heroCue(up[0]), `You are with ${up[0].name}.`);
+        lines.push(`Nobody is left standing there. Send someone to ${names(down)}, win the fight, and say help ${down[0].name}.`);
     }
     return lines;
 }
@@ -324,11 +351,9 @@ function tickFights(before) {
         const round = enemyRound(f, key, before[key]);
         lines.push(`Meanwhile, where ${there} ${there.includes(' and ') ? 'are' : 'is'} fighting:`, ...round);
     }
-    if (isUp(keep)) { setActive(keep); return lines; }
-    // The hero who was acting fell just now: pass to someone standing.
-    const next = party.heroes.find(isUp);
-    setActive(next);
-    return lines.concat(heroCue(next), `You are with ${next.name}.`);
+    // If this hero fell just now, tellTurn() passes to someone standing.
+    setActive(keep);
+    return lines;
 }
 
 // ------------------------------------------------------------
