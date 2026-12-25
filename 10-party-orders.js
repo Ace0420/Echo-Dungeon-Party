@@ -371,7 +371,8 @@ function playOrder(text) {
     }
     if (/\b(what have (we|i|you) found|found|left behind|still waiting)\b/.test(cmd)) { tellPrizes(); return; }
     if (/^(next|switch|next hero|switch hero|change hero)$/.test(cmd)) {
-        const up = party.heroes.filter(isUp);
+        // Skips heroes who are down or have acted this round.
+        const up = party.heroes.filter(h => h === game.player || waiting(h) || isUp(h) && !fightOf(h));
         selectHero(up[(up.indexOf(game.player) + 1) % up.length]);
         return;
     }
@@ -389,26 +390,19 @@ function playOrder(text) {
     const before = {};
     for (const key in party.fights) before[key] = fighters(key).map(h => h.name);
 
+    const start = game.player;
+    const orders = splitOrders(text);
     let timePassed = false;
-    speakSequence(lastTurnOnly(capture(() => {
-        for (const order of splitOrders(text)) {
+    turnDue = false;
+    justTold = [];
+    const lines = capture(() => {
+        for (const order of orders) {
             if (runOrder(order)) timePassed = true;
             if (party.heroes.every(h => !isUp(h))) return;
         }
         if (timePassed) speakSequence(tickFights(before));
-    })));
-}
-
-// "Everyone attack" passes the turn along several times. Only the last
-// "Violet's turn" still matters, and only if she has not acted since.
-function lastTurnOnly(lines) {
-    const isTurn = l => typeof l === 'string' && /'s turn\./.test(l);
-    let last = lines.map(isTurn).lastIndexOf(true);
-    const who = last >= 0 && lines[last].split("'s turn.")[0] + ' ';
-    if (who && lines.slice(last + 1).some(l => typeof l === 'string' && l.startsWith(who))) last = lines.length + 1;
-    // The hero's two notes come before the line, and the first hints after it.
-    return lines.filter((l, i) => i >= last - 1 || !(isTurn(l) || l.sound && isTurn(lines[i + 1]) ||
-        i && isTurn(lines[i - 1]) && /^Say attack, defend/.test(l)));
+    });
+    speakSequence(orders.length ? lines.concat(tellTurn(start, orders, timePassed)) : lines);
 }
 
 // Returns true when it took time (walking or meditating).
@@ -449,7 +443,8 @@ function runOrder({ who, all, words }) {
 
     // Anything else is done one hero at a time, in order.
     if (/^(attack|fight|defend|block|guard|special|cast.*|flee|run)$/.test(words) && !heroes.some(fightOf)) {
-        speak(heroes.length > 1 ? 'Nobody is in a fight right now.' : `${heroes[0].name} is not in a fight.`);
+        speak(heroes.length > 1 ? 'Nobody is in a fight right now.' : `${heroes[0].name} is not in a fight`
+            + (party.heroes.some(waiting) ? `, but ${party.heroes.find(waiting).name} is. Say ${party.heroes.find(waiting).name} ${words}.` : '.'));
         return false;
     }
     let time = false;
@@ -671,7 +666,7 @@ function selectHero(h) {
     const f = fightOf(h);
     const fromStart = relation({ x: 6, y: 6 }, h.position);
     speakSequence([heroCue(h), `${h.name}. ${h.health} of ${h.maxHealth} health, ${h.mana} mana.`,
-        f ? `Fighting ${foeList(f.foes)}.` : fromStart ? `${fromStart} of the entrance.` : 'At the entrance.']);
+        f ? `Fighting ${foeList(f.foes)}${waiting(h) ? '' : ', and has already acted this round'}.` : fromStart ? `${fromStart} of the entrance.` : 'At the entrance.']);
 }
 
 function tellParty() {

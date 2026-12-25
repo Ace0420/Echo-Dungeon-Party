@@ -107,6 +107,10 @@ speak = function (text, callback) {
     partySpeak(text, callback);
 };
 
+// "Attack" is clear. A later guess such as "Jack attack" must not hand the
+// move to Jack when nobody said a name.
+const understood = guess => !!guess && GAME_WORDS.has(tidy(guess.transcript).trim().split(' ')[0]);
+
 function listen() {
     startListening();
     if (!recognition) return;
@@ -115,7 +119,7 @@ function listen() {
         const guesses = Array.from(event.results[0]);
         const loading = /^(resume|name)$/.test(party.stage) || guesses.some(g => /\b(load|delete)\b/i.test(g.transcript));
         const named = loading ? guesses.find(g => findSave(g.transcript, true))
-            : party.stage === 'playing' && guesses.find(g => tidy(g.transcript).trim().split(' ').some(w => heroNamed(w, true)));
+            : party.stage === 'playing' && !understood(guesses[0]) && guesses.find(g => tidy(g.transcript).trim().split(' ').some(w => heroNamed(w, true)));
         const best = named || guesses.find(g => answers(g.transcript.toLowerCase())) || guesses[0];
         if (best) showLines([best.transcript], 'you');
         coreResult(best && best !== guesses[0] ? { results: [[best].concat(guesses)] } : event);
