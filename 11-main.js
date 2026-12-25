@@ -90,8 +90,23 @@ function begin() {
 }
 
 // V16's microphone takes the phone's first guess. The phone offers five,
-// so pick the first one with a hero's name in it, or a saved player's
-// name when loading.
+// so pick the first one with a hero's name in it, a saved player's name
+// when loading, or an answer to the question while making a party.
+function answers(text) {
+    if (party.stage === 'count') return partySize(text) || (sizeOffer && (YES.test(text) || NO.test(text)));
+    if (party.stage !== 'making') return false;
+    if (game.needsGender) return /male|dude/.test(text);
+    return game.needsClass && /warrior|mage|wizard|rogue|thief/.test(text);
+}
+
+// When nothing was heard, V16 says to tap and try again. At a question that
+// takes short answers, ask it in an easier way instead.
+const partySpeak = speak;
+speak = function (text, callback) {
+    if (/^I (did not catch|did not hear|stopped listening).* Tap to try again\.$/.test(text) && askAfterMiss()) return;
+    partySpeak(text, callback);
+};
+
 function listen() {
     startListening();
     if (!recognition) return;
@@ -101,9 +116,9 @@ function listen() {
         const loading = /^(resume|name)$/.test(party.stage) || guesses.some(g => /\b(load|delete)\b/i.test(g.transcript));
         const named = loading ? guesses.find(g => findSave(g.transcript, true))
             : party.stage === 'playing' && guesses.find(g => tidy(g.transcript).trim().split(' ').some(w => heroNamed(w, true)));
-        const best = named || guesses[0];
+        const best = named || guesses.find(g => answers(g.transcript.toLowerCase())) || guesses[0];
         if (best) showLines([best.transcript], 'you');
-        coreResult(named ? { results: [[named].concat(guesses)] } : event);
+        coreResult(best && best !== guesses[0] ? { results: [[best].concat(guesses)] } : event);
     };
 }
 

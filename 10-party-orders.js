@@ -11,7 +11,7 @@
 // ============================================================
 
 const NUMBERS = {
-    one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, tree: 3, free: 3, four: 4, for: 4, five: 5,
+    one: 1, won: 1, two: 2, to: 2, too: 2, three: 3, tree: 3, free: 3, four: 4, for: 4, fore: 4, five: 5,
     six: 6, seven: 7, eight: 8, nine: 9, ten: 10
 };
 const EVERYONE = /^(everyone|everybody|every one|all|both|party|we|us|together)$/;
@@ -230,6 +230,55 @@ function tellSaves() {
         ...saves.map(p => p.line), 'Say load, then a player\'s name.']);
 }
 
+const YES = /\b(yes|yeah|yep|yup|sure|okay|ok|please|correct|right)\b/;
+const NO = /\b(no|nope|nah|next|not)\b/;
+
+function realSize(text) {
+    const found = /\b(2|3|4|two|three|four)\b/.exec(text);
+    return found ? NUMBERS[found[1]] || Number(found[1]) : 0;
+}
+
+// How many heroes, or 0. Phones often mishear a short word like "four", so
+// each number also answers to the words it tends to be heard as. A real
+// number anywhere wins, so "I want to have four" is 4 and not "to".
+function partySize(text) {
+    const t = ' ' + text.toLowerCase().replace(/[^a-z0-9]+/g, ' ') + ' ';
+    if (realSize(t)) return realSize(t);
+    if (/ (for|fore|forth|fourth|fours|foursome|ford|fort|force|form|foe|foes|fall|full|floor|phone|door|more|pour|poor|far|fur|all|everyone|max|maximum) /.test(t)) return 4;
+    if (/ (tree|trees|threes|free|freeze|third|trio) /.test(t)) return 3;
+    if (/ (to|too|tu|toe|second|pair|couple|both) /.test(t)) return 2;
+    return 0;
+}
+
+// Not understood: offer one size at a time, so a yes or no is enough.
+let sizeOffer = 0;
+function offerSize(n, first) {
+    sizeOffer = n;
+    speak(`${first}Would you like ${['two', 'three', 'four'][n - 2]} heroes? Say yes please, or no thank you.`);
+}
+
+function makeParty(n) {
+    resetParty();
+    party.toMake = n;
+    party.stage = 'making';
+    nextHeroToMake();
+}
+
+// The phone gave back no words at all, which it does with short ones like
+// "four". So ask for more words, or go one at a time. Returns true when it
+// asked something, so nobody is left repeating a word that never works.
+function askAfterMiss() {
+    let lines = [];
+    if (party.stage === 'count') {
+        lines = capture(() => offerSize(sizeOffer || MAX_HEROES,
+            'I did not catch that. Short words are hard for the phone, so try a few more, like: I want four heroes. Or answer this. '));
+    } else if (party.stage === 'making' && game.needsRace) {
+        lines = capture(() => coreCommand(''));     // V16 offers each race in turn
+    }
+    sayAll(lines);
+    return lines.length > 0;
+}
+
 function setupOrder(cmd) {
     if (saveOrder(cmd)) return;
     if (party.stage === 'resume') {
@@ -262,18 +311,20 @@ function setupOrder(cmd) {
         if (NEW_PLAYER.test(cmd) || /\b(wrong|change|not my) name\b/.test(cmd)) { askPlayer(); return; }
         if (/\b(quick|start|ready)\b/.test(cmd)) quickStart();
         else if (/\b(make|own|create|new|custom)\b/.test(cmd)) {
+            // "Make my own party of four" answers the next question too.
+            if (realSize(cmd)) { makeParty(realSize(cmd)); return; }
             party.stage = 'count';
-            speak('How many heroes? Two, three, or four?');
+            sizeOffer = 0;
+            speak('How many heroes? Say: I want two heroes, I want three heroes, or I want four heroes.');
         } else speak(OFFER);
         return;
     }
     if (party.stage === 'count') {
-        const n = cmd.split(/\s+/).map(w => NUMBERS[w] || Number(w)).find(x => x >= 2 && x <= MAX_HEROES);
-        if (!n) { speak('Say two, three, or four.'); return; }
-        resetParty();
-        party.toMake = n;
-        party.stage = 'making';
-        nextHeroToMake();
+        let n = partySize(cmd);
+        if (!n && sizeOffer && YES.test(cmd)) n = sizeOffer;
+        if (!n && sizeOffer && NO.test(cmd)) { offerSize(sizeOffer > 2 ? sizeOffer - 1 : MAX_HEROES, ''); return; }
+        if (!n) { offerSize(MAX_HEROES, `I heard ${cmd}. `); return; }
+        makeParty(n);
         return;
     }
     // Making a hero: V16 asks gender, race and class. We check the name.
